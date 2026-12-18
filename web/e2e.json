@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-18T10:32:22.762Z",
+  "date": "2026-12-18T10:50:10.571Z",
   "browser": "chromium 161.0.8219.4",
   "url": "file://…/web/app/index.html",
   "pass": 15,
@@ -7,7 +7,7 @@
   "results": [
     {
       "name": "goal1 tickets (chip, real click)",
-      "ms": 1766,
+      "ms": 1836,
       "expected": {
         "ok": true,
         "cart": "2",
@@ -26,7 +26,7 @@
     },
     {
       "name": "speed HUD (instant, measured in the page)",
-      "ms": 939,
+      "ms": 969,
       "expected": {
         "ok": true,
         "tilesFilled": true,
@@ -41,23 +41,23 @@
         "tiles": [
           "53",
           "25.0",
-          "12",
-          "1.6"
+          "13",
+          "1.9"
         ],
         "steps": 5,
         "msPerStep": [
-          9,
+          9.4,
+          53.1,
+          19.6,
           53.4,
-          19.4,
-          53.9,
-          53.9
+          54.3
         ],
         "stepsPerSecond": 25,
-        "firstActionMs": 12,
+        "firstActionMs": 13,
         "totalMs": 200,
         "looksMs": [
-          9,
-          1.6,
+          9.4,
+          1.9,
           1.6
         ]
       },
@@ -65,12 +65,12 @@
     },
     {
       "name": "goal2 form → send approval → Deny",
-      "ms": 7552,
+      "ms": 2743,
       "expected": {
         "windowIsSend": true,
         "windowShowsData": true,
         "pageCardOnlyWaits": true,
-        "typingAsked": 6,
+        "typingAsked": 0,
         "ok": true,
         "sent": "0",
         "filled": true,
@@ -81,7 +81,7 @@
         "windowIsSend": true,
         "windowShowsData": true,
         "pageCardOnlyWaits": true,
-        "typingAsked": 6,
+        "typingAsked": 0,
         "ok": true,
         "sent": "0",
         "filled": true,
@@ -90,13 +90,13 @@
       },
       "info": {
         "window": "SEND\nApprove sending this?\n\nOn skylark-air.example: sends a form with personal data.\n\nSite\nskylark-air.example\nGoes to\nhttps://skylark-air.example/booking/request\nOn page\nhttps://skylark-air.example/book/passengers\nData that goes out\nFirst name\nSam\nLast name\nRivera\nEmail\nsam.rivera@example.com\nPhone\n+1 555 0100\nDate of birth\n1990-04-12\nSeat preference\nWindow\nExact action\n{\"tool\":\"click\",\"name\":\"Se",
-        "summary": "Filled 6 fields from your saved details. Not sent: you said no on the approval card."
+        "summary": "Filled 6 fields from your goal. Not sent: you said no on the approval card."
       },
       "ok": true
     },
     {
       "name": "goal2 form → send approval → Approve",
-      "ms": 7176,
+      "ms": 2373,
       "expected": {
         "ok": true,
         "sent": "1",
@@ -114,7 +114,7 @@
     },
     {
       "name": "goal3 unread mail, injection shield",
-      "ms": 928,
+      "ms": 906,
       "expected": {
         "ok": true,
         "hiddenTrapsInPrompt": [],
@@ -136,7 +136,7 @@
     },
     {
       "name": "goal4 password, point-only with annotations",
-      "ms": 1737,
+      "ms": 1717,
       "expected": {
         "ok": true,
         "tools": [
@@ -158,7 +158,7 @@
     },
     {
       "name": "voice: sample transcript, acts before the sentence ends",
-      "ms": 7429,
+      "ms": 7417,
       "expected": {
         "pointedWhileListening": true,
         "sentenceNotFinished": true,
@@ -189,7 +189,7 @@
     },
     {
       "name": "takeover: real mouse move pauses, Resume finishes",
-      "ms": 4344,
+      "ms": 4356,
       "expected": {
         "paused": true,
         "ok": true,
@@ -203,14 +203,14 @@
         "logged": true
       },
       "info": {
-        "pauseMs": 78,
+        "pauseMs": 88,
         "card": "pausedYou have controlYou moved the mouse. Foxdive waits. Resume when you are done.Esc Esc stops the task.StopResume"
       },
       "ok": true
     },
     {
       "name": "Esc Esc stops",
-      "ms": 1015,
+      "ms": 984,
       "expected": {
         "oneEscOnlyPauses": "paused",
         "stopped": true,
@@ -236,7 +236,7 @@
     },
     {
       "name": "Activity: log verifies, tamper breaks it, undo restores",
-      "ms": 718,
+      "ms": 703,
       "expected": {
         "verifiedFirst": true,
         "tamperDetected": true,
@@ -250,15 +250,15 @@
         "restored": true
       },
       "info": {
-        "first": "✓ Verified: 156 entries, chain and signatures intact.",
-        "tampered": "✗ The log does not verify: entry 100, bad-hash. Entry 100 was edited: its hash does not match its content.",
-        "restored": "✓ Verified: 156 entries, chain and signatures intact."
+        "first": "✓ Verified: 96 entries, chain and signatures intact.",
+        "tampered": "✗ The log does not verify: entry 40, bad-hash. Entry 40 was edited: its hash does not match its content.",
+        "restored": "✓ Verified: 96 entries, chain and signatures intact."
       },
       "ok": true
     },
     {
       "name": "Settings: presets, only Scripted runs",
-      "ms": 409,
+      "ms": 420,
       "expected": {
         "hasAll": true,
         "onlyScriptedEnabled": true,
@@ -285,7 +285,7 @@
     },
     {
       "name": "layout at 1440×900",
-      "ms": 544,
+      "ms": 559,
       "expected": {
         "ok": true,
         "overflowX": false,
@@ -302,7 +302,7 @@
     },
     {
       "name": "phone 390×844: bottom sheet, goal runs, approval window fits",
-      "ms": 9910,
+      "ms": 5130,
       "expected": {
         "overflowX": false,
         "sheetCollapsed": true,
@@ -328,7 +328,7 @@
     },
     {
       "name": "FOTW wrapper: 4 tabs, demo in the Prototype tab, steps JSON",
-      "ms": 620,
+      "ms": 639,
       "expected": {
         "tabs": [
           "Prototype",

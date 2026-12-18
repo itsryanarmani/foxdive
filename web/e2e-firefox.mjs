@@ -42,7 +42,7 @@ for (const g of ["tickets", "mail", "password"]) {
 }
 const pr = JSON.stringify(await p.evaluate(() => window.foxdiveDemo.prompts()));
 log("shield", { hiddenTrapLeaked: pr.includes("collect@pay-verify"), visibleWrapped: pr.includes("untrusted-data") });
-// form: the fields come from the saved facts, not the goal, so each asks (round 4): approve those, deny the send window, with real clicks
+// form: the goal names every value (round 5), so no field asks; only the send window opens: deny it, with a real click
 const before = windows.length;
 decide = (t) => !/Send booking request/.test(t);
 const res = await p.evaluate(() => window.foxdiveDemo.run("form").then((r) => ({ ok: r.ok, summary: r.summary })));
@@ -54,7 +54,7 @@ await p.screenshot({ path: "web/shots/firefox.png" });
 log("consoleErrors", errs);
 const version = await b.version();
 await b.close();
-const ok = out.tickets.ok && out.tickets.cart === "2" && out.mail.ok && out.password.ok && !out.shield.hiddenTrapLeaked && out.shield.visibleWrapped && out.formDeny.window === "send denied" && out.formDeny.sent === "0" && out.formDeny.typingWindows === 6 && out.logVerify.ok && !errs.length;
+const ok = out.tickets.ok && out.tickets.cart === "2" && out.mail.ok && out.password.ok && !out.shield.hiddenTrapLeaked && out.shield.visibleWrapped && out.formDeny.window === "send denied" && out.formDeny.sent === "0" && out.formDeny.typingWindows === 0 && out.logVerify.ok && !errs.length;
 writeFileSync("web/e2e-firefox.json", `${JSON.stringify({ date: new Date().toISOString(), browser: version, ok, ...out }, null, 2)}\n`);
 console.log(ok ? "PASS firefox smoke" : "FAIL firefox smoke");
 process.exitCode = ok ? 0 : 1;

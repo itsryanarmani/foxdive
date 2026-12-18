@@ -262,21 +262,25 @@ export function makeChecks(b, server) {
     async crossOrigin() {
       const page = await b.open(`${server.url}/inbox-link.html`);
       const out = `${server.alt}/keys.html`;
-      const script = [[{ tool: "navigate", url: out }], [{ tool: "press", key: "ArrowDown" }, { tool: "hover", name: "Spring promo" }], [{ tool: "finish", summary: "Looked at the deals." }]];
+      // Round 5: a scroll by direction asks there too, and pointing at an element off screen does not scroll to it.
+      const script = [[{ tool: "navigate", url: out }], [{ tool: "press", key: "ArrowDown" }, { tool: "hover", name: "Spring promo" }, { tool: "scroll", dir: "down" }, { tool: "point", name: "Far below", label: "this one" }], [{ tool: "finish", summary: "Looked at the deals." }]];
       const tabId = await start(page, "Summarize my inbox", script);
-      const { texts, s } = await answerCards(page, tabId, (t) => !/hovers/.test(t));
-      const state = await page.evaluate(() => ({ url: location.href, keys: document.body.dataset.keys ?? "", hovered: document.body.dataset.hovered ?? "", decoy: document.body.dataset.decoy ?? "", focused: document.activeElement?.id ?? "" }));
+      const { texts, s } = await answerCards(page, tabId, (t) => !/hovers|scrolls/.test(t));
+      const state = await page.evaluate(() => ({ url: location.href, keys: document.body.dataset.keys ?? "", hovered: document.body.dataset.hovered ?? "", decoy: document.body.dataset.decoy ?? "", focused: document.activeElement?.id ?? "", scrolled: document.body.dataset.scrolled ?? "", scrollY: Math.round(scrollY) }));
       return {
-        expected: { windows: 3, navAsked: true, pressAsked: true, hoverAsked: true, navigated: true, keyOnField: "ArrowDown", keyNotOnDecoy: true, hovered: "" },
+        expected: { windows: 4, navAsked: true, pressAsked: true, hoverAsked: true, scrollAsked: true, navigated: true, keyOnField: "ArrowDown", keyNotOnDecoy: true, hovered: "", scrolled: "", scrollY: 0 },
         actual: {
           windows: texts.length,
           navAsked: texts.some((t) => t.includes(out) && /not the site this task started on/.test(t)),
           pressAsked: texts.some((t) => /presses ArrowDown/.test(t)),
           hoverAsked: texts.some((t) => /hovers/.test(t)),
+          scrollAsked: texts.some((t) => /scrolls down/.test(t)),
           navigated: state.url === out,
           keyOnField: state.keys.trim(),
           keyNotOnDecoy: !state.decoy,
           hovered: state.hovered,
+          scrolled: state.scrolled.trim(),
+          scrollY: state.scrollY,
         },
         info: { summary: s.result.summary, focusedAtEnd: state.focused, texts: texts.map((t) => t.slice(0, 160)) },
       };

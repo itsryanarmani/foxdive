@@ -30,15 +30,19 @@ export interface Driver {
   /** Tabs (extension only): whether the task started on or opened this tab, and its URL. Null when there is no such tab. */
   tabInfo?(id: number): Promise<{ owned: boolean; url: string } | null>;
   /** Overlay. */
-  fly(a: Action): Promise<void>;
-  point(target: { ref?: number; x?: number; y?: number; name?: string } | null, label: string): Promise<El["box"] | null>;
-  annotate(a: Action): Promise<ActionResult>;
+  /** `noScroll`: the page is on another origin than the task's first one while tainted; do not scroll to the element (its scripts see the scroll position). */
+  fly(a: Action, o?: ViewOptions): Promise<void>;
+  point(target: { ref?: number; x?: number; y?: number; name?: string } | null, label: string, o?: ViewOptions): Promise<El["box"] | null>;
+  annotate(a: Action, o?: ViewOptions): Promise<ActionResult>;
   caption(text: string, kind?: string): void;
   say(text: string): void;
   setState(s: AgentState, note?: string): void;
   approve(a: Approval): Promise<boolean>;
   ask(question: string): Promise<string | null>;
 }
+
+/** Overlay options. `noScroll`: draw only if the element is already in view; never scroll the page to it. */
+export interface ViewOptions { noScroll?: boolean }
 
 export interface AgentOptions {
   provider: Provider;
@@ -392,13 +396,18 @@ export class Agent {
         return;
       case "point": {
         const xy = a.text && /^\d+,\d+$/.test(a.text) ? a.text.split(",").map(Number) : null;
-        const box = await d.point(a.ref !== undefined || a.name ? { ref: a.ref, name: a.name } : xy ? { x: xy[0], y: xy[1] } : null, a.label ?? "");
+        const away = this.away();
+        const box = await d.point(a.ref !== undefined || a.name ? { ref: a.ref, name: a.name } : xy ? { x: xy[0], y: xy[1] } : null, a.label ?? "", { noScroll: away });
         this.emit({ type: "point", box, label: a.label ?? "" });
-        results.push(`point: ${box ? "shown" : "nothing to point at"}.`);
+        // On another origin the page does not scroll to the element: an element off screen is skipped, with a caption.
+        const skipped = !box && away && (a.ref !== undefined || !!a.name);
+        const note = skipped ? `not shown: nothing in view to point at, and on ${originOf(this.page.url) || "this page"} (not the site this task started on) Foxdive does not scroll to an element` : box ? "shown" : "nothing to point at";
+        if (skipped) d.caption("Not pointing: the element is not in view, and Foxdive does not scroll on this site", "blocked");
+        results.push(`point: ${note}.`);
         return;
       }
       case "annotate":
-        r = await d.annotate(a);
+        r = await d.annotate(a, { noScroll: this.away() });
         break;
       case "ask": {
         this.setState("waiting", a.question);
@@ -434,7 +443,8 @@ export class Agent {
         risk = this.taintRisk(a, seen);
         this.emit({ type: "action", action: a, risk, step: 0 });
         let run = a;
-        await d.fly(a);
+        // Before any approval: on another origin the flight must not scroll the page to the element either.
+        await d.fly(a, { noScroll: this.away() });
         // The user took over while the buddy flew there: do not act, and do not ask either.
         if (this.stopped) throw new Stopped();
         if (this.tookOver) {
@@ -469,6 +479,11 @@ export class Agent {
     return "failed";
   }
 
+  /** Tainted, on a page of another origin than the task's first one. */
+  private away(): boolean {
+    return this.tainted && originOf(this.page.url) !== this.firstOrigin;
+  }
+
   /** navigate and tab. Free until the task is tainted; a tab the task did not start on or open always asks. */
   private async moveRisk(a: Action): Promise<{ risk: Risk; taints?: boolean } | { error: string }> {
     const look: Risk = { scope: "read", why: "looks only" };
@@ -497,7 +512,7 @@ export class Agent {
 
   /**
    * While tainted: typing, picking, dragging and clicks that leave the site ask first; so do clicks, hovers,
-   * scrolls to an element and key presses on another origin than the first one.
+   * every scroll (by direction too) and key presses on another origin than the first one.
    * Except typing (no Enter) and picking goal text, on the first site, outside password fields: see userSourced().
    */
   private taintRisk(a: Action, r: Risk): Risk {
@@ -515,9 +530,10 @@ export class Agent {
     if (r.leaves) return { ...r, scope: "send", why: "leaves this site after seeing page data", target: r.leaves };
     const here = originOf(this.page.url);
     // Away from the first origin, anything that touches an element can signal to that page (hover and key handlers, scroll position).
-    const touches = a.tool === "click" || a.tool === "press" || a.tool === "hover" || (a.tool === "scroll" && (a.ref !== undefined || !!a.name));
+    // Every scroll, by direction too: the page sees the scroll position, so "down for 1, up for 0" would spell out data (round 5).
+    const touches = a.tool === "click" || a.tool === "press" || a.tool === "hover" || a.tool === "scroll";
     if (touches && here !== this.firstOrigin) {
-      const verb = a.tool === "click" ? "clicks" : a.tool === "press" ? `presses ${a.key ?? "Enter"}` : a.tool === "hover" ? "hovers" : "scrolls to an element";
+      const verb = a.tool === "click" ? "clicks" : a.tool === "press" ? `presses ${a.key ?? "Enter"}` : a.tool === "hover" ? "hovers" : a.ref !== undefined || a.name ? "scrolls to an element" : `scrolls ${a.dir ?? "down"}`;
       return { ...r, scope: "send", why: `${verb} on ${here || "a page"}, not the site this task started on (${this.firstOrigin || "unknown"})`, target: this.page.url };
     }
     return r;

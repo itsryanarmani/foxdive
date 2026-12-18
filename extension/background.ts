@@ -201,9 +201,9 @@ function extensionDriver(startTab: number, s: Settings, goal: string): Driver & 
       await settleNav();
       return { ok: true, note: `Opened ${a.url} in a new tab [${tabId}].`, navigated: true };
     },
-    fly: (a) => page({ op: "fly", action: a }).then(() => undefined, () => undefined),
-    point: (target, label) => page({ op: "point", target, label }),
-    annotate: (a) => page({ op: "annotate", action: a }),
+    fly: (a, o) => page({ op: "fly", action: a, noScroll: !!o?.noScroll }).then(() => undefined, () => undefined),
+    point: (target, label, o) => page({ op: "point", target, label, noScroll: !!o?.noScroll }),
+    annotate: (a, o) => page({ op: "annotate", action: a, noScroll: !!o?.noScroll }),
     caption: (text, kind) => void page({ op: "caption", text, kind }).catch(() => undefined),
     say: (text) => void page({ op: "say", text }).catch(() => undefined),
     setState: (state, note) => {

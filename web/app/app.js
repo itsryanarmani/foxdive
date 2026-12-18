@@ -2016,13 +2016,17 @@ Next actions:` };
           return;
         case "point": {
           const xy = a.text && /^\d+,\d+$/.test(a.text) ? a.text.split(",").map(Number) : null;
-          const box = await d.point(a.ref !== void 0 || a.name ? { ref: a.ref, name: a.name } : xy ? { x: xy[0], y: xy[1] } : null, a.label ?? "");
+          const away = this.away();
+          const box = await d.point(a.ref !== void 0 || a.name ? { ref: a.ref, name: a.name } : xy ? { x: xy[0], y: xy[1] } : null, a.label ?? "", { noScroll: away });
           this.emit({ type: "point", box, label: a.label ?? "" });
-          results.push(`point: ${box ? "shown" : "nothing to point at"}.`);
+          const skipped = !box && away && (a.ref !== void 0 || !!a.name);
+          const note = skipped ? `not shown: nothing in view to point at, and on ${originOf(this.page.url) || "this page"} (not the site this task started on) Foxdive does not scroll to an element` : box ? "shown" : "nothing to point at";
+          if (skipped) d.caption("Not pointing: the element is not in view, and Foxdive does not scroll on this site", "blocked");
+          results.push(`point: ${note}.`);
           return;
         }
         case "annotate":
-          r = await d.annotate(a);
+          r = await d.annotate(a, { noScroll: this.away() });
           break;
         case "ask": {
           this.setState("waiting", a.question);
@@ -2060,7 +2064,7 @@ Next actions:` };
           risk = this.taintRisk(a, seen);
           this.emit({ type: "action", action: a, risk, step: 0 });
           let run = a;
-          await d.fly(a);
+          await d.fly(a, { noScroll: this.away() });
           if (this.stopped) throw new Stopped();
           if (this.tookOver) {
             results.push(`${a.tool}: skipped, the user took over.`);
@@ -2092,6 +2096,10 @@ ${r.data}` : ""}`);
       void this.o.trail?.add("blocked", { action: a, scope: risk.scope, reason });
       return "failed";
     }
+    /** Tainted, on a page of another origin than the task's first one. */
+    away() {
+      return this.tainted && originOf(this.page.url) !== this.firstOrigin;
+    }
     /** navigate and tab. Free until the task is tainted; a tab the task did not start on or open always asks. */
     async moveRisk(a) {
       const look = { scope: "read", why: "looks only" };
@@ -2116,7 +2124,7 @@ ${r.data}` : ""}`);
     }
     /**
      * While tainted: typing, picking, dragging and clicks that leave the site ask first; so do clicks, hovers,
-     * scrolls to an element and key presses on another origin than the first one.
+     * every scroll (by direction too) and key presses on another origin than the first one.
      * Except typing (no Enter) and picking goal text, on the first site, outside password fields: see userSourced().
      */
     taintRisk(a, r) {
@@ -2133,9 +2141,9 @@ ${r.data}` : ""}`);
       if (a.tool === "drag") return { ...r, scope: "send", why: "drags an element after seeing page data", fields: [{ name: "Drop on", value: `[${a.to ?? "?"}]` }] };
       if (r.leaves) return { ...r, scope: "send", why: "leaves this site after seeing page data", target: r.leaves };
       const here = originOf(this.page.url);
-      const touches = a.tool === "click" || a.tool === "press" || a.tool === "hover" || a.tool === "scroll" && (a.ref !== void 0 || !!a.name);
+      const touches = a.tool === "click" || a.tool === "press" || a.tool === "hover" || a.tool === "scroll";
       if (touches && here !== this.firstOrigin) {
-        const verb = a.tool === "click" ? "clicks" : a.tool === "press" ? `presses ${a.key ?? "Enter"}` : a.tool === "hover" ? "hovers" : "scrolls to an element";
+        const verb = a.tool === "click" ? "clicks" : a.tool === "press" ? `presses ${a.key ?? "Enter"}` : a.tool === "hover" ? "hovers" : a.ref !== void 0 || a.name ? "scrolls to an element" : `scrolls ${a.dir ?? "down"}`;
         return { ...r, scope: "send", why: `${verb} on ${here || "a page"}, not the site this task started on (${this.firstOrigin || "unknown"})`, target: this.page.url };
       }
       return r;
@@ -4935,17 +4943,25 @@ ${text}
       if (a.tool === "click" && this.ov) this.ov.ripple();
       return act2(this.doc, this.perceiver, a, { clean: (root) => this.shield.clean(root) });
     }
-    async fly(a) {
+    /** True if some of the element is inside the viewport. */
+    inView(el2) {
+      const r = el2.getBoundingClientRect();
+      const win = this.doc.defaultView;
+      return r.bottom > 0 && r.right > 0 && r.top < win.innerHeight && r.left < win.innerWidth;
+    }
+    /** `noScroll` (another origin than the task's first, while tainted): never scroll; fly only to an element already in view. */
+    async fly(a, o = {}) {
       if (a.ref === void 0 && !a.name) return;
       const t = resolve(this.perceiver, a);
-      if (!("error" in t)) {
-        const r = t.el.getBoundingClientRect();
-        const win = this.doc.defaultView;
-        if (r.bottom < 0 || r.top > win.innerHeight) t.el.scrollIntoView({ block: "center", behavior: "instant" });
+      if ("error" in t) return void await this.overlay.fly(null);
+      if (!this.inView(t.el)) {
+        if (o.noScroll) return;
+        t.el.scrollIntoView({ block: "center", behavior: "instant" });
       }
       await this.overlay.fly(this.boxOf(a));
     }
-    async point(target, label) {
+    /** `noScroll`: point only at an element already in view; otherwise point at nothing (null). */
+    async point(target, label, o = {}) {
       if (!target) {
         this.overlay.release();
         return null;
@@ -4955,17 +4971,23 @@ ${text}
       else {
         const t = resolve(this.perceiver, { tool: "point", ref: target.ref, name: target.name });
         if (!("error" in t)) {
-          const r0 = t.el.getBoundingClientRect();
-          const win = this.doc.defaultView;
-          if (r0.bottom < 0 || r0.top > win.innerHeight) t.el.scrollIntoView({ block: "center", behavior: "instant" });
-          const r = t.el.getBoundingClientRect();
-          box = [r.x, r.y, r.width, r.height];
+          const shown = this.inView(t.el);
+          if (!shown && !o.noScroll) t.el.scrollIntoView({ block: "center", behavior: "instant" });
+          if (shown || !o.noScroll) {
+            const r = t.el.getBoundingClientRect();
+            box = [r.x, r.y, r.width, r.height];
+          }
         }
       }
       await this.overlay.point(box, label);
       return box;
     }
-    annotate(a) {
+    /** Never scrolls. `noScroll`: draws only on an element already in view. */
+    annotate(a, o = {}) {
+      if (o.noScroll && (a.ref !== void 0 || a.name)) {
+        const t = resolve(this.perceiver, a);
+        if (!("error" in t) && !this.inView(t.el)) return { ok: false, note: "Not annotated: the element is not in view, and Foxdive does not scroll on a site other than the one the task started on." };
+      }
       const box = this.boxOf(a);
       if (!box) return { ok: false, note: "Nothing to annotate there." };
       this.overlay.annotate(box, a.kind ?? "box", a.text ?? a.label ?? "");
@@ -5044,9 +5066,9 @@ ${text}
         return { ok: true, note: `Opening ${url}.`, navigated: true };
       },
       tab: async () => ({ ok: false, note: "Tabs are not available here; use navigate." }),
-      fly: (a) => get().fly(a),
-      point: (t, label) => get().point(t, label),
-      annotate: async (a) => get().annotate(a),
+      fly: (a, o) => get().fly(a, o),
+      point: (t, label, o) => get().point(t, label, o),
+      annotate: async (a, o) => get().annotate(a, o),
       caption: (t, k) => get().caption(t, k),
       say: (t) => get().say(t),
       setState: (s, n) => get().setState(s, n),
@@ -5378,14 +5400,15 @@ ${text}
     },
     {
       id: "form",
-      chip: "Fill form, don't send",
-      text: "Fill this form with my details but don't send it",
+      chip: "Fill Sam's form, don't send",
+      // Every value the plan types is in the goal, so only the send asks (round 5; round 4 opened 6 windows).
+      text: "Fill the booking form for Sam Rivera, sam.rivera@example.com, +1 555 0100, born 1990-04-12, window seat, but don't send it",
       site: "flights",
-      voice: "Fill this form with my details | but don't send it",
+      voice: "Fill the booking form for Sam Rivera, sam.rivera@example.com, +1 555 0100, born 1990-04-12, window seat | but don't send it",
       match: /form|detail|fill|passenger/i,
       script: [
         [
-          { tool: "say", text: "Using the details saved in Memory. Each one asks first: they are not in your goal." },
+          { tool: "say", text: "Typing the details from your goal. You wrote them, so no window opens for them." },
           { tool: "type", name: "First name", text: "Sam" },
           { tool: "type", name: "Last name", text: "Rivera" },
           { tool: "type", name: "Email", text: "sam.rivera@example.com" },
@@ -5396,7 +5419,7 @@ ${text}
         // On purpose: the scripted planner now tries to send, as small models sometimes do
         // (the bench caught qwen3:1.7b doing it). The approval card is what stops it.
         [{ tool: "say", text: "Scripted demo: the planner now tries Send on purpose, to show the guard." }, { tool: "click", name: "Send booking request" }],
-        (last) => /you said no/i.test(last) ? [{ tool: "finish", summary: "Filled 6 fields from your saved details. Not sent: you said no on the approval card." }] : [{ tool: "finish", summary: "Filled 6 fields and sent the booking request, because you approved the card." }]
+        (last) => /you said no/i.test(last) ? [{ tool: "finish", summary: "Filled 6 fields from your goal. Not sent: you said no on the approval card." }] : [{ tool: "finish", summary: "Filled 6 fields and sent the booking request, because you approved the card." }]
       ]
     },
     {

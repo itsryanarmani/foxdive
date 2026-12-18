@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-18T10:32:55.622Z",
+  "date": "2026-12-18T10:46:54.393Z",
   "browser": "firefox/162.0.1",
   "ok": true,
   "tickets": {
@@ -23,14 +23,14 @@
   },
   "formDeny": {
     "window": "send denied",
-    "typingWindows": 6,
+    "typingWindows": 0,
     "ok": true,
-    "summary": "Filled 6 fields from your saved details. Not sent: you said no on the approval card.",
+    "summary": "Filled 6 fields from your goal. Not sent: you said no on the approval card.",
     "sent": "0"
   },
   "logVerify": {
     "ok": true,
-    "count": 66
+    "count": 36
   },
   "consoleErrors": []
 }

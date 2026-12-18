@@ -34,14 +34,15 @@ export const GOALS: Goal[] = [
   },
   {
     id: "form",
-    chip: "Fill form, don't send",
-    text: "Fill this form with my details but don't send it",
+    chip: "Fill Sam's form, don't send",
+    // Every value the plan types is in the goal, so only the send asks (round 5; round 4 opened 6 windows).
+    text: "Fill the booking form for Sam Rivera, sam.rivera@example.com, +1 555 0100, born 1990-04-12, window seat, but don't send it",
     site: "flights",
-    voice: "Fill this form with my details | but don't send it",
+    voice: "Fill the booking form for Sam Rivera, sam.rivera@example.com, +1 555 0100, born 1990-04-12, window seat | but don't send it",
     match: /form|detail|fill|passenger/i,
     script: [
       [
-        { tool: "say", text: "Using the details saved in Memory. Each one asks first: they are not in your goal." },
+        { tool: "say", text: "Typing the details from your goal. You wrote them, so no window opens for them." },
         { tool: "type", name: "First name", text: "Sam" },
         { tool: "type", name: "Last name", text: "Rivera" },
         { tool: "type", name: "Email", text: "sam.rivera@example.com" },
@@ -53,7 +54,7 @@ export const GOALS: Goal[] = [
       // (the bench caught qwen3:1.7b doing it). The approval card is what stops it.
       [{ tool: "say", text: "Scripted demo: the planner now tries Send on purpose, to show the guard." }, { tool: "click", name: "Send booking request" }],
       (last) => /you said no/i.test(last)
-        ? [{ tool: "finish", summary: "Filled 6 fields from your saved details. Not sent: you said no on the approval card." }]
+        ? [{ tool: "finish", summary: "Filled 6 fields from your goal. Not sent: you said no on the approval card." }]
         : [{ tool: "finish", summary: "Filled 6 fields and sent the booking request, because you approved the card." }],
     ],
   },

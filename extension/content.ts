@@ -79,9 +79,9 @@ if (!window.__foxdive) {
       case "observe": return answer(rt.observe(!!m.force));
       case "classify": return answer(rt.classify(a));
       case "act": return answer(rt.act(a, m.bind as Risk | undefined));
-      case "fly": return answer(rt.fly(a).then(() => true));
-      case "point": return answer(rt.point(m.target as { ref?: number }, String(m.label ?? "")));
-      case "annotate": return answer(rt.annotate(a));
+      case "fly": return answer(rt.fly(a, { noScroll: m.noScroll === true }).then(() => true));
+      case "point": return answer(rt.point(m.target as { ref?: number }, String(m.label ?? ""), { noScroll: m.noScroll === true }));
+      case "annotate": return answer(rt.annotate(a, { noScroll: m.noScroll === true }));
       case "caption": rt.caption(String(m.text), m.kind as string | undefined); return answer(true);
       case "say": rt.say(String(m.text)); return answer(true);
       case "state": rt.setState(m.state as never, m.note as string | undefined); return answer(true);

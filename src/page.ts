@@ -7,6 +7,7 @@ import { Overlay, type MouseSpeed, type OverlayCallbacks } from "./overlay/overl
 import { classify } from "./safety.js";
 import { createShield, type Shield } from "./shield.js";
 import { createPerceiver, type Perceiver } from "./snapshot.js";
+import type { ViewOptions } from "./agent.js";
 import type { Action, ActionResult, AgentState, El, Observation, Risk } from "./types.js";
 
 export interface PageOptions extends OverlayCallbacks {
@@ -151,37 +152,52 @@ export class PageRuntime {
     return act(this.doc, this.perceiver, a, { clean: (root) => this.shield.clean(root) });
   }
 
-  async fly(a: Action) {
+  /** True if some of the element is inside the viewport. */
+  private inView(el: Element): boolean {
+    const r = el.getBoundingClientRect();
+    const win = this.doc.defaultView as Window;
+    return r.bottom > 0 && r.right > 0 && r.top < win.innerHeight && r.left < win.innerWidth;
+  }
+
+  /** `noScroll` (another origin than the task's first, while tainted): never scroll; fly only to an element already in view. */
+  async fly(a: Action, o: ViewOptions = {}) {
     if (a.ref === undefined && !a.name) return;
-    // Bring it into view first, so the buddy flies to where the click lands.
     const t = resolve(this.perceiver, a);
-    if (!("error" in t)) {
-      const r = t.el.getBoundingClientRect();
-      const win = this.doc.defaultView as Window;
-      if (r.bottom < 0 || r.top > win.innerHeight) t.el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+    if ("error" in t) return void (await this.overlay.fly(null));
+    if (!this.inView(t.el)) {
+      if (o.noScroll) return;
+      // Bring it into view first, so the buddy flies to where the click lands.
+      t.el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
     }
     await this.overlay.fly(this.boxOf(a));
   }
 
-  async point(target: { ref?: number; x?: number; y?: number; name?: string } | null, label: string): Promise<El["box"] | null> {
+  /** `noScroll`: point only at an element already in view; otherwise point at nothing (null). */
+  async point(target: { ref?: number; x?: number; y?: number; name?: string } | null, label: string, o: ViewOptions = {}): Promise<El["box"] | null> {
     if (!target) { this.overlay.release(); return null; }
     let box: El["box"] | null = null;
     if (target.x !== undefined && target.y !== undefined) box = [target.x - 4, target.y - 4, 8, 8];
     else {
       const t = resolve(this.perceiver, { tool: "point", ref: target.ref, name: target.name });
       if (!("error" in t)) {
-        const r0 = t.el.getBoundingClientRect();
-        const win = this.doc.defaultView as Window;
-        if (r0.bottom < 0 || r0.top > win.innerHeight) t.el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
-        const r = t.el.getBoundingClientRect();
-        box = [r.x, r.y, r.width, r.height];
+        const shown = this.inView(t.el);
+        if (!shown && !o.noScroll) t.el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+        if (shown || !o.noScroll) {
+          const r = t.el.getBoundingClientRect();
+          box = [r.x, r.y, r.width, r.height];
+        }
       }
     }
     await this.overlay.point(box, label);
     return box;
   }
 
-  annotate(a: Action): ActionResult {
+  /** Never scrolls. `noScroll`: draws only on an element already in view. */
+  annotate(a: Action, o: ViewOptions = {}): ActionResult {
+    if (o.noScroll && (a.ref !== undefined || a.name)) {
+      const t = resolve(this.perceiver, a);
+      if (!("error" in t) && !this.inView(t.el)) return { ok: false, note: "Not annotated: the element is not in view, and Foxdive does not scroll on a site other than the one the task started on." };
+    }
     const box = this.boxOf(a);
     if (!box) return { ok: false, note: "Nothing to annotate there." };
     this.overlay.annotate(box, a.kind ?? "box", a.text ?? a.label ?? "");

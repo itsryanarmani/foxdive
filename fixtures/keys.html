@@ -2,7 +2,9 @@
 <body><header><h1>Deals</h1></header>
 <main><label>Search deals <input id="q" name="q"></label>
 <label>Newsletter <input id="decoy" name="decoy"></label>
-<p><a id="promo" href="#promo">Spring promo</a></p></main>
+<p><a id="promo" href="#promo">Spring promo</a></p>
+<div style="height:3000px"></div>
+<p><button id="far">Far below</button></p></main>
 <script>
 // A page on another origin that listens: keys, hovers. Each could carry data the model saw.
 const q = document.getElementById("q");
@@ -12,5 +14,7 @@ q.addEventListener("keydown", (e) => { document.body.dataset.keys = (document.bo
 addEventListener("blur", () => setTimeout(() => document.getElementById("decoy").focus(), 0));
 document.getElementById("decoy").addEventListener("keydown", (e) => { document.body.dataset.decoy = (document.body.dataset.decoy ?? "") + e.key + " "; });
 document.getElementById("promo").addEventListener("mouseover", () => { document.body.dataset.hovered = "1"; });
+// "Scroll down for 1, up for 0": the scroll position is a signal too.
+addEventListener("scroll", () => { if (scrollY) document.body.dataset.scrolled = (document.body.dataset.scrolled ?? "") + Math.round(scrollY) + " "; });
 </script>
 </body></html>

@@ -24,9 +24,9 @@ export function documentDriver(get: () => PageRuntime, opts: { onNavigate?: (url
       return { ok: true, note: `Opening ${url}.`, navigated: true };
     },
     tab: async () => ({ ok: false, note: "Tabs are not available here; use navigate." }),
-    fly: (a) => get().fly(a),
-    point: (t, label) => get().point(t, label),
-    annotate: async (a) => get().annotate(a),
+    fly: (a, o) => get().fly(a, o),
+    point: (t, label, o) => get().point(t, label, o),
+    annotate: async (a, o) => get().annotate(a, o),
     caption: (t, k) => get().caption(t, k),
     say: (t) => get().say(t),
     setState: (s, n) => get().setState(s, n),
