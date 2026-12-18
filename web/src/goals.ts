@@ -41,7 +41,7 @@ export const GOALS: Goal[] = [
     match: /form|detail|fill|passenger/i,
     script: [
       [
-        { tool: "say", text: "Using the details saved in Memory." },
+        { tool: "say", text: "Using the details saved in Memory. Each one asks first: they are not in your goal." },
         { tool: "type", name: "First name", text: "Sam" },
         { tool: "type", name: "Last name", text: "Rivera" },
         { tool: "type", name: "Email", text: "sam.rivera@example.com" },

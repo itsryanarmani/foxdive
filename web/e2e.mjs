@@ -174,7 +174,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
   await demo(page, "d.setSpeed('fast')");
 
   await check("goal2 form → send approval → Deny", async () => {
-    // The 6 fields and the seat pick come from the saved facts (Memory) and run without a window; only the send asks. Deny it.
+    // The 5 fields and the seat pick come from the saved facts (Memory), not the goal, so each asks (round 4): approve them. Deny the send.
     const isSend = (t) => /Send booking request/.test(t);
     let u = null;
     const aa = autoAnswer(page, (t) => !isSend(t), async (w) => {
@@ -189,7 +189,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
     const p = await demo(page, "d.page()");
     const k = await kinds(page);
     return {
-      expected: { windowIsSend: true, windowShowsData: true, pageCardOnlyWaits: true, typingAsked: 0, ok: true, sent: "0", filled: true, saidNo: true, denyLogged: true },
+      expected: { windowIsSend: true, windowShowsData: true, pageCardOnlyWaits: true, typingAsked: 6, ok: true, sent: "0", filled: true, saidNo: true, denyLogged: true },
       actual: { windowIsSend: /Approve sending this/.test(u?.approval?.text ?? ""), windowShowsData: !!u?.approval?.text.includes("sam.rivera@example.com") && u.approval.text.includes("skylark-air.example/booking/request"), pageCardOnlyWaits: u?.card?.kind === "approval-wait" && !u.rects.approve, typingAsked: aa.texts.filter((t) => !isSend(t)).length, ok: r.ok, sent: p.sent, filled: p.values.includes("Rivera") && p.values.includes("Window"), saidNo: /you said no/i.test(r.summary), denyLogged: k.includes("user.deny") },
       info: { window: u?.approval?.text.slice(0, 400), summary: r.summary },
     };

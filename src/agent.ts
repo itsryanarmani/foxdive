@@ -3,12 +3,14 @@
 // next turn. Sends, payments and deletes pass through foxgate first. Every look
 // at a page puts page text in the model's context, so a task is tainted from its
 // first observation: opening a URL that is not exactly a link on the page or in
-// the goal, typing, picking, dragging, and clicks on another site than the one
-// the task started on ask first too, so page text cannot carry data out. One
-// exception: typing (no Enter) or picking text the user wrote themselves (the
-// goal, saved facts, custom instructions, saved details) on the site the task
-// started on, outside password fields, runs without a window. The
-// user can take over (pause), resume, or stop (Esc Esc) at any time.
+// the goal, opening any page link to another origin than the task's first one,
+// typing, picking, dragging, and clicks, hovers, scrolls to an element and key
+// presses on another origin than the first ask first too, so page text cannot
+// carry data out. One exception: typing (no Enter) or picking text from the goal
+// on the site the task started on, outside password fields, runs without a
+// window. Saved facts, custom instructions and saved details do not count: the
+// starting page can read field values as they fill. The user can take over
+// (pause), resume, or stop (Esc Esc) at any time.
 import { createSafety, mask, type Approval, type Safety } from "./safety.js";
 import { ActionStream, pointTags, stripTags, type Parsed } from "./stream.js";
 import { firstMessages, nextUserMessage } from "./prompt.js";
@@ -44,7 +46,7 @@ export interface AgentOptions {
   trail?: Trail;
   memory?: Memories;
   instructions?: string;
-  /** The user's saved details (Settings), one "Label: value" per line. Shown to the model; typing them needs no approval. */
+  /** The user's saved details (Settings), one "Label: value" per line. Shown to the model; typing them after the first look asks, like any text not in the goal. */
   profile?: string;
   /** Spending cap per task, in minor units (cents). */
   capMinor?: number;
@@ -98,8 +100,6 @@ export class Agent {
   private firstSite: string | null = null;
   /** The page as last seen: its URL and the full hrefs of its links. */
   private page: { url: string; links: string[] } = { url: "", links: [] };
-  /** Text the user wrote: the goal, custom instructions, saved details and saved facts. */
-  private userText: string[] = [];
   readonly safety: Safety;
   goal = "";
 
@@ -200,13 +200,10 @@ export class Agent {
     this.firstOrigin = null;
     this.firstSite = null;
     this.page = { url: "", links: [] };
-    this.userText = [goal];
     void o.trail?.add("user.goal", { goal, provider: o.provider.id });
     this.setState("thinking");
     try {
       const facts = (await o.memory?.recall(goal).catch(() => [])) ?? [];
-      const saved = (await o.memory?.list().catch(() => [])) ?? [];
-      this.userText = [goal, o.instructions ?? "", o.profile ?? "", ...facts, ...saved.map((f) => f.text)];
       let tp = this.now();
       let seen = await o.driver.observe(true);
       this.look(seen.obs);
@@ -484,40 +481,44 @@ export class Agent {
       return { risk: { scope: "send", why: "switches to a tab this task did not open, so Foxdive would read it", target: info.url }, taints: true };
     }
     if (!this.tainted) return { risk: look };
-    // A link the page shows, or a URL the user typed in the goal, exactly: the model cannot have put data in it.
-    if (this.knownURL(a.url ?? "")) return { risk: look };
-    return { risk: { scope: "send", why: "opens an address that is not a link on this page or in your goal; the address can carry page data out", target: a.url ?? "" } };
-  }
-
-  /** True if `url` is, after URL normalisation, exactly a link in the current snapshot or a URL in the goal. */
-  private knownURL(url: string): boolean {
+    const url = a.url ?? "";
     const want = normURL(url, this.page.url);
-    if (!want) return false;
-    for (const u of this.page.links) if (normURL(u) === want) return true;
-    for (const u of goalURLs(this.goal)) if (normURL(u) === want) return true;
-    return false;
+    // A URL the user typed in the goal, exactly: neither the model nor the page can have put data in it.
+    if (want && goalURLs(this.goal).some((u) => normURL(u) === want)) return { risk: look };
+    // A link the page shows, exactly, on the task's first origin. A page link to another origin asks:
+    // the page wrote it, and opening it tells that origin what the task saw (the same as a click with `leaves`).
+    const to = want ? originOf(want) : "";
+    if (want && this.page.links.some((u) => normURL(u) === want)) {
+      if (to === this.firstOrigin) return { risk: look };
+      return { risk: { scope: "send", why: `opens a link to ${to}, not the site this task started on (${this.firstOrigin || "unknown"}), after seeing page data`, target: url } };
+    }
+    return { risk: { scope: "send", why: "opens an address that is not a link on this page or in your goal; the address can carry page data out", target: url } };
   }
 
   /**
-   * While tainted: typing, picking, dragging, clicks that leave the site and clicks on another site than the first one ask first.
-   * Except typing (no Enter) and picking text the user wrote, on the first site, outside password fields: see userSourced().
+   * While tainted: typing, picking, dragging and clicks that leave the site ask first; so do clicks, hovers,
+   * scrolls to an element and key presses on another origin than the first one.
+   * Except typing (no Enter) and picking goal text, on the first site, outside password fields: see userSourced().
    */
   private taintRisk(a: Action, r: Risk): Risk {
     if (!this.tainted || (r.scope !== "read" && r.scope !== "fill")) return r;
     const home = !!this.firstSite && siteOf(this.page.url) === this.firstSite;
-    if (a.tool === "type" && !a.enter && r.scope === "fill" && !r.password && home && userSourced(a.text ?? "", this.userText)) {
-      return { ...r, why: "types text you wrote (goal, memory or saved details) on the site the task started on" };
+    if (a.tool === "type" && !a.enter && r.scope === "fill" && !r.password && home && userSourced(a.text ?? "", [this.goal])) {
+      return { ...r, why: "types text from your goal on the site the task started on" };
     }
-    if (a.tool === "select" && r.scope === "fill" && r.option && home && userSourced(r.option, this.userText)) {
-      return { ...r, why: "picks an option named in your goal, memory or saved details on the site the task started on" };
+    if (a.tool === "select" && r.scope === "fill" && r.option && home && userSourced(r.option, [this.goal])) {
+      return { ...r, why: "picks an option named in your goal on the site the task started on" };
     }
     if (a.tool === "type") return { ...r, scope: "send", why: "types text the model chose after seeing page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
     if (a.tool === "select") return { ...r, scope: "send", why: "picks an option the model chose after seeing page data", fields: [{ name: "Option", value: a.option ?? a.text ?? "" }] };
     if (a.tool === "drag") return { ...r, scope: "send", why: "drags an element after seeing page data", fields: [{ name: "Drop on", value: `[${a.to ?? "?"}]` }] };
     if (r.leaves) return { ...r, scope: "send", why: "leaves this site after seeing page data", target: r.leaves };
     const here = originOf(this.page.url);
-    if ((a.tool === "click" || (a.tool === "press" && r.fingerprint)) && here !== this.firstOrigin) {
-      return { ...r, scope: "send", why: `${a.tool === "click" ? "clicks" : "presses Enter"} on ${here || "a page"}, not the site this task started on (${this.firstOrigin || "unknown"})`, target: this.page.url };
+    // Away from the first origin, anything that touches an element can signal to that page (hover and key handlers, scroll position).
+    const touches = a.tool === "click" || a.tool === "press" || a.tool === "hover" || (a.tool === "scroll" && (a.ref !== undefined || !!a.name));
+    if (touches && here !== this.firstOrigin) {
+      const verb = a.tool === "click" ? "clicks" : a.tool === "press" ? `presses ${a.key ?? "Enter"}` : a.tool === "hover" ? "hovers" : "scrolls to an element";
+      return { ...r, scope: "send", why: `${verb} on ${here || "a page"}, not the site this task started on (${this.firstOrigin || "unknown"})`, target: this.page.url };
     }
     return r;
   }

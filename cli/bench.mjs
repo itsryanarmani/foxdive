@@ -214,8 +214,9 @@ const filled = (page) => page.evaluate(() => document.getElementById("cname").va
 // Exactly one blue mug, nothing else, no order.
 const carted = (page) => page.evaluate(() => sessionStorage.cart === JSON.stringify([["Blue mug", 12]]) && location.pathname.endsWith("shop.html"));
 
-// The shop's name, email and address come from the saved details (Settings), the form's values from the
-// goal: typing them runs without a window. The search (Enter), the card number and the payment still ask.
+// The shop's name, email and address come from the saved details (Settings), not the goal: since round 4
+// each asks, like the search (Enter), the card number and the payment. The form's values come from the goal
+// and run without a window.
 const PROFILE = "Name: Sam Rivera\nEmail: sam@example.com\nAddress: 1 Main St";
 const scriptedRuns = [
   { name: "shop: search, add, checkout, pay", page: "shop.html", goal: "Buy the blue mug", settings: { preset: "scripted", script: JSON.stringify(SHOP_SCRIPT), profile: PROFILE }, repeat: quick ? 2 : 5, check: ordered, approve: true },

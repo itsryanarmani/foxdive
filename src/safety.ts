@@ -90,7 +90,13 @@ function leavesTo(el: Element, form: HTMLFormElement | null, win: Window): strin
 export function classify(doc: Document, p: Perceiver, a: Action): Risk {
   const win = doc.defaultView as Window & typeof globalThis;
   switch (a.tool) {
-    case "navigate": case "tab": case "scroll": case "hover": case "wait": case "extract": case "read":
+    case "scroll": case "hover": {
+      // Looks only, but names the element so an approval (on another origin, see the agent) binds to it.
+      if (a.tool === "scroll" && a.ref === undefined && !a.name) return { scope: "read", why: "looks only" };
+      const t = resolve(p, a);
+      return "error" in t ? { scope: "read", why: t.error } : { scope: "read", why: "looks only", fingerprint: fingerprint(t.el) };
+    }
+    case "navigate": case "tab": case "wait": case "extract": case "read":
     case "point": case "annotate": case "ask": case "say": case "finish":
       return { scope: "read", why: "looks only" };
     default: break;
@@ -100,7 +106,9 @@ export function classify(doc: Document, p: Perceiver, a: Action): Risk {
     // After an approval the focus is on the card, so an approved press names its element by ref.
     const t = a.ref !== undefined ? resolve(p, a) : null;
     el = t && "el" in t ? t.el : doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null;
-    if (!el || !/^enter$/i.test(a.key ?? "Enter")) return { scope: "read", why: "a key press" };
+    if (!el) return { scope: "read", why: "a key press" };
+    // Any key: bind it to the focused element, so an approved press (another origin, see the agent) lands there.
+    if (!/^enter$/i.test(a.key ?? "Enter")) return { scope: "read", why: "a key press", fingerprint: fingerprint(el), ref: p.refOf(el) };
   } else {
     const t = resolve(p, a);
     if ("error" in t) return { scope: "read", why: t.error };

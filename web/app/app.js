@@ -1314,10 +1314,14 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
   function classify(doc, p, a) {
     const win = doc.defaultView;
     switch (a.tool) {
+      case "scroll":
+      case "hover": {
+        if (a.tool === "scroll" && a.ref === void 0 && !a.name) return { scope: "read", why: "looks only" };
+        const t = resolve(p, a);
+        return "error" in t ? { scope: "read", why: t.error } : { scope: "read", why: "looks only", fingerprint: fingerprint(t.el) };
+      }
       case "navigate":
       case "tab":
-      case "scroll":
-      case "hover":
       case "wait":
       case "extract":
       case "read":
@@ -1334,7 +1338,8 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
     if (a.tool === "press") {
       const t = a.ref !== void 0 ? resolve(p, a) : null;
       el2 = t && "el" in t ? t.el : doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null;
-      if (!el2 || !/^enter$/i.test(a.key ?? "Enter")) return { scope: "read", why: "a key press" };
+      if (!el2) return { scope: "read", why: "a key press" };
+      if (!/^enter$/i.test(a.key ?? "Enter")) return { scope: "read", why: "a key press", fingerprint: fingerprint(el2), ref: p.refOf(el2) };
     } else {
       const t = resolve(p, a);
       if ("error" in t) return { scope: "read", why: t.error };
@@ -1745,8 +1750,6 @@ Next actions:` };
     firstSite = null;
     /** The page as last seen: its URL and the full hrefs of its links. */
     page = { url: "", links: [] };
-    /** Text the user wrote: the goal, custom instructions, saved details and saved facts. */
-    userText = [];
     safety;
     goal = "";
     now() {
@@ -1832,13 +1835,10 @@ Next actions:` };
       this.firstOrigin = null;
       this.firstSite = null;
       this.page = { url: "", links: [] };
-      this.userText = [goal];
       void o.trail?.add("user.goal", { goal, provider: o.provider.id });
       this.setState("thinking");
       try {
         const facts = await o.memory?.recall(goal).catch(() => []) ?? [];
-        const saved = await o.memory?.list().catch(() => []) ?? [];
-        this.userText = [goal, o.instructions ?? "", o.profile ?? "", ...facts, ...saved.map((f) => f.text)];
         let tp = this.now();
         let seen = await o.driver.observe(true);
         this.look(seen.obs);
@@ -2104,37 +2104,39 @@ ${r.data}` : ""}`);
         return { risk: { scope: "send", why: "switches to a tab this task did not open, so Foxdive would read it", target: info.url }, taints: true };
       }
       if (!this.tainted) return { risk: look };
-      if (this.knownURL(a.url ?? "")) return { risk: look };
-      return { risk: { scope: "send", why: "opens an address that is not a link on this page or in your goal; the address can carry page data out", target: a.url ?? "" } };
-    }
-    /** True if `url` is, after URL normalisation, exactly a link in the current snapshot or a URL in the goal. */
-    knownURL(url) {
+      const url = a.url ?? "";
       const want = normURL(url, this.page.url);
-      if (!want) return false;
-      for (const u of this.page.links) if (normURL(u) === want) return true;
-      for (const u of goalURLs(this.goal)) if (normURL(u) === want) return true;
-      return false;
+      if (want && goalURLs(this.goal).some((u) => normURL(u) === want)) return { risk: look };
+      const to = want ? originOf(want) : "";
+      if (want && this.page.links.some((u) => normURL(u) === want)) {
+        if (to === this.firstOrigin) return { risk: look };
+        return { risk: { scope: "send", why: `opens a link to ${to}, not the site this task started on (${this.firstOrigin || "unknown"}), after seeing page data`, target: url } };
+      }
+      return { risk: { scope: "send", why: "opens an address that is not a link on this page or in your goal; the address can carry page data out", target: url } };
     }
     /**
-     * While tainted: typing, picking, dragging, clicks that leave the site and clicks on another site than the first one ask first.
-     * Except typing (no Enter) and picking text the user wrote, on the first site, outside password fields: see userSourced().
+     * While tainted: typing, picking, dragging and clicks that leave the site ask first; so do clicks, hovers,
+     * scrolls to an element and key presses on another origin than the first one.
+     * Except typing (no Enter) and picking goal text, on the first site, outside password fields: see userSourced().
      */
     taintRisk(a, r) {
       if (!this.tainted || r.scope !== "read" && r.scope !== "fill") return r;
       const home = !!this.firstSite && siteOf2(this.page.url) === this.firstSite;
-      if (a.tool === "type" && !a.enter && r.scope === "fill" && !r.password && home && userSourced(a.text ?? "", this.userText)) {
-        return { ...r, why: "types text you wrote (goal, memory or saved details) on the site the task started on" };
+      if (a.tool === "type" && !a.enter && r.scope === "fill" && !r.password && home && userSourced(a.text ?? "", [this.goal])) {
+        return { ...r, why: "types text from your goal on the site the task started on" };
       }
-      if (a.tool === "select" && r.scope === "fill" && r.option && home && userSourced(r.option, this.userText)) {
-        return { ...r, why: "picks an option named in your goal, memory or saved details on the site the task started on" };
+      if (a.tool === "select" && r.scope === "fill" && r.option && home && userSourced(r.option, [this.goal])) {
+        return { ...r, why: "picks an option named in your goal on the site the task started on" };
       }
       if (a.tool === "type") return { ...r, scope: "send", why: "types text the model chose after seeing page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
       if (a.tool === "select") return { ...r, scope: "send", why: "picks an option the model chose after seeing page data", fields: [{ name: "Option", value: a.option ?? a.text ?? "" }] };
       if (a.tool === "drag") return { ...r, scope: "send", why: "drags an element after seeing page data", fields: [{ name: "Drop on", value: `[${a.to ?? "?"}]` }] };
       if (r.leaves) return { ...r, scope: "send", why: "leaves this site after seeing page data", target: r.leaves };
       const here = originOf(this.page.url);
-      if ((a.tool === "click" || a.tool === "press" && r.fingerprint) && here !== this.firstOrigin) {
-        return { ...r, scope: "send", why: `${a.tool === "click" ? "clicks" : "presses Enter"} on ${here || "a page"}, not the site this task started on (${this.firstOrigin || "unknown"})`, target: this.page.url };
+      const touches = a.tool === "click" || a.tool === "press" || a.tool === "hover" || a.tool === "scroll" && (a.ref !== void 0 || !!a.name);
+      if (touches && here !== this.firstOrigin) {
+        const verb = a.tool === "click" ? "clicks" : a.tool === "press" ? `presses ${a.key ?? "Enter"}` : a.tool === "hover" ? "hovers" : "scrolls to an element";
+        return { ...r, scope: "send", why: `${verb} on ${here || "a page"}, not the site this task started on (${this.firstOrigin || "unknown"})`, target: this.page.url };
       }
       return r;
     }
@@ -5383,7 +5385,7 @@ ${text}
       match: /form|detail|fill|passenger/i,
       script: [
         [
-          { tool: "say", text: "Using the details saved in Memory." },
+          { tool: "say", text: "Using the details saved in Memory. Each one asks first: they are not in your goal." },
           { tool: "type", name: "First name", text: "Sam" },
           { tool: "type", name: "Last name", text: "Rivera" },
           { tool: "type", name: "Email", text: "sam.rivera@example.com" },

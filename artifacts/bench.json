@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-18T10:14:14.170Z",
+  "date": "2026-12-18T10:28:33.133Z",
   "machine": {
     "cpus": 8,
     "cpu": "AMD EPYC 7B12",
@@ -26,14 +26,14 @@
         "median": 0.2,
         "p95": 0.5,
         "min": 0.1,
-        "max": 2.7
+        "max": 3.3
       },
       "shieldScanMs": {
         "n": 10,
-        "median": 2.2,
-        "p95": 12.1,
+        "median": 2.5,
+        "p95": 11.7,
         "min": 1.8,
-        "max": 12.1
+        "max": 11.7
       },
       "unchangedObserveMs": {
         "n": 40,
@@ -44,24 +44,24 @@
       },
       "diffObserveMs": {
         "n": 40,
-        "median": 0.5,
-        "p95": 0.9,
-        "min": 0.2,
-        "max": 0.9
+        "median": 0.6,
+        "p95": 1,
+        "min": 0.3,
+        "max": 1
       },
       "hoverMs": {
         "n": 20,
         "median": 30.5,
-        "p95": 30.9,
-        "min": 30.3,
-        "max": 31.6
+        "p95": 30.7,
+        "min": 30.4,
+        "max": 31.4
       },
       "typeWithSettleMs": {
         "n": 20,
         "median": 16.6,
         "p95": 16.8,
         "min": 16.4,
-        "max": 17.8
+        "max": 17.3
       },
       "shieldFindings": {
         "hidden": 0,
@@ -75,44 +75,44 @@
       "snapshotMs": {
         "n": 40,
         "median": 0.1,
-        "p95": 0.2,
+        "p95": 0.3,
         "min": 0,
         "max": 0.8
       },
       "shieldScanMs": {
         "n": 10,
-        "median": 1,
-        "p95": 2.9,
+        "median": 0.9,
+        "p95": 3.2,
         "min": 0.8,
-        "max": 2.9
+        "max": 3.2
       },
       "unchangedObserveMs": {
         "n": 40,
         "median": 0,
-        "p95": 0,
+        "p95": 0.1,
         "min": 0,
         "max": 0.1
       },
       "diffObserveMs": {
         "n": 40,
         "median": 0.3,
-        "p95": 0.6,
+        "p95": 0.5,
         "min": 0.1,
         "max": 0.6
       },
       "hoverMs": {
         "n": 20,
         "median": 30.5,
-        "p95": 30.7,
-        "min": 30.4,
-        "max": 31
+        "p95": 30.6,
+        "min": 30.3,
+        "max": 30.7
       },
       "typeWithSettleMs": {
         "n": 20,
         "median": 16.5,
         "p95": 16.7,
-        "min": 16.3,
-        "max": 16.9
+        "min": 16.4,
+        "max": 17
       },
       "shieldFindings": {
         "hidden": 0,
@@ -125,45 +125,45 @@
       "approxTokens": 3437,
       "snapshotMs": {
         "n": 40,
-        "median": 11.7,
-        "p95": 13.7,
-        "min": 10.5,
-        "max": 19.6
+        "median": 10.8,
+        "p95": 13.1,
+        "min": 9.8,
+        "max": 18.6
       },
       "shieldScanMs": {
         "n": 10,
-        "median": 116.1,
-        "p95": 143.1,
-        "min": 113,
-        "max": 143.1
+        "median": 120.4,
+        "p95": 151.7,
+        "min": 114.4,
+        "max": 151.7
       },
       "unchangedObserveMs": {
         "n": 40,
         "median": 0,
-        "p95": 0.1,
+        "p95": 0,
         "min": 0,
         "max": 0.2
       },
       "diffObserveMs": {
         "n": 40,
-        "median": 11.4,
-        "p95": 12.3,
-        "min": 10.7,
-        "max": 12.7
+        "median": 11.7,
+        "p95": 12.5,
+        "min": 10.1,
+        "max": 13.1
       },
       "hoverMs": {
         "n": 20,
-        "median": 30.4,
-        "p95": 30.6,
+        "median": 30.5,
+        "p95": 30.5,
         "min": 30.3,
-        "max": 30.8
+        "max": 30.7
       },
       "typeWithSettleMs": {
         "n": 20,
         "median": 16.6,
-        "p95": 19.3,
+        "p95": 19.6,
         "min": 16.4,
-        "max": 20.1
+        "max": 20.2
       },
       "shieldFindings": {
         "hidden": 0,
@@ -176,17 +176,17 @@
       "approxTokens": 41,
       "snapshotMs": {
         "n": 40,
-        "median": 0.1,
+        "median": 0,
         "p95": 0.1,
         "min": 0,
         "max": 0.5
       },
       "shieldScanMs": {
         "n": 10,
-        "median": 1.1,
-        "p95": 3.2,
+        "median": 1,
+        "p95": 2.6,
         "min": 0.9,
-        "max": 3.2
+        "max": 2.6
       },
       "unchangedObserveMs": {
         "n": 40,
@@ -218,49 +218,49 @@
         "success": 5,
         "firstActionMs": {
           "n": 5,
-          "median": 28.2,
-          "p95": 28.5,
-          "min": 24.5,
-          "max": 28.5
+          "median": 28.3,
+          "p95": 34.3,
+          "min": 23.5,
+          "max": 34.3
         },
         "firstTokenMs": {
           "n": 5,
           "median": 27.6,
-          "p95": 28.2,
-          "min": 24.5,
-          "max": 28.2
+          "p95": 34.3,
+          "min": 23.4,
+          "max": 34.3
         },
         "totalMs": {
           "n": 5,
-          "median": 2709.5,
-          "p95": 2750.6,
-          "min": 2705.8,
-          "max": 2750.6
+          "median": 4907.8,
+          "p95": 4922.3,
+          "min": 4891.8,
+          "max": 4922.3
         },
         "perceiveMs": {
           "n": 15,
-          "median": 8.3,
-          "p95": 26.6,
+          "median": 8.6,
+          "p95": 33.2,
           "min": 5.9,
-          "max": 26.6
+          "max": 33.2
         },
         "actMs": {
           "n": 45,
-          "median": 59.6,
-          "p95": 861.3,
+          "median": 746.1,
+          "p95": 867.1,
           "min": 0,
-          "max": 870
+          "max": 869.9
         },
         "stepsPerSecond": {
           "n": 5,
-          "median": 3.3,
-          "p95": 3.3,
-          "min": 3.3,
-          "max": 3.3
+          "median": 1.8,
+          "p95": 1.8,
+          "min": 1.8,
+          "max": 1.8
         },
         "steps": 9,
         "deniedApprovals": 0,
-        "windows": 3
+        "windows": 6
       },
       {
         "name": "contact form: fill 4 fields, no send",
@@ -268,45 +268,45 @@
         "success": 5,
         "firstActionMs": {
           "n": 5,
-          "median": 23.4,
-          "p95": 24.4,
-          "min": 21.7,
-          "max": 24.4
+          "median": 24.3,
+          "p95": 26,
+          "min": 23.4,
+          "max": 26
         },
         "firstTokenMs": {
           "n": 5,
-          "median": 23.4,
-          "p95": 24.4,
-          "min": 21.7,
-          "max": 24.4
+          "median": 24.2,
+          "p95": 26,
+          "min": 23.3,
+          "max": 26
         },
         "totalMs": {
           "n": 5,
-          "median": 125.1,
-          "p95": 128.8,
-          "min": 119.1,
-          "max": 128.8
+          "median": 131.5,
+          "p95": 136.1,
+          "min": 127.5,
+          "max": 136.1
         },
         "perceiveMs": {
           "n": 5,
-          "median": 22.1,
-          "p95": 23.1,
-          "min": 20.1,
-          "max": 23.1
+          "median": 22.8,
+          "p95": 24.3,
+          "min": 22.4,
+          "max": 24.3
         },
         "actMs": {
           "n": 25,
-          "median": 24.3,
-          "p95": 29.6,
+          "median": 25.6,
+          "p95": 30.3,
           "min": 0,
-          "max": 31.5
+          "max": 33
         },
         "stepsPerSecond": {
           "n": 5,
-          "median": 40,
-          "p95": 42,
-          "min": 38.8,
-          "max": 42
+          "median": 38,
+          "p95": 39.2,
+          "min": 36.7,
+          "max": 39.2
         },
         "steps": 5,
         "deniedApprovals": 0,
@@ -318,45 +318,45 @@
         "success": 5,
         "firstActionMs": {
           "n": 5,
-          "median": 78.1,
-          "p95": 88.6,
-          "min": 74.8,
-          "max": 88.6
+          "median": 79.2,
+          "p95": 89.3,
+          "min": 78.5,
+          "max": 89.3
         },
         "firstTokenMs": {
           "n": 5,
-          "median": 77.9,
-          "p95": 88.6,
-          "min": 74.8,
-          "max": 88.6
+          "median": 79.1,
+          "p95": 89.2,
+          "min": 78.4,
+          "max": 89.2
         },
         "totalMs": {
           "n": 5,
-          "median": 561.4,
-          "p95": 572.3,
-          "min": 549.1,
-          "max": 572.3
+          "median": 590.5,
+          "p95": 611.1,
+          "min": 583,
+          "max": 611.1
         },
         "perceiveMs": {
           "n": 5,
-          "median": 76.6,
-          "p95": 87.1,
-          "min": 73.6,
-          "max": 87.1
+          "median": 78.4,
+          "p95": 88,
+          "min": 77.7,
+          "max": 88
         },
         "actMs": {
           "n": 25,
-          "median": 117.2,
-          "p95": 130.1,
+          "median": 125.8,
+          "p95": 137.3,
           "min": 0,
-          "max": 136.2
+          "max": 144.5
         },
         "stepsPerSecond": {
           "n": 5,
-          "median": 8.9,
-          "p95": 9.1,
-          "min": 8.7,
-          "max": 9.1
+          "median": 8.5,
+          "p95": 8.6,
+          "min": 8.2,
+          "max": 8.6
         },
         "steps": 5,
         "deniedApprovals": 0,
@@ -375,29 +375,29 @@
         "turns": 2,
         "approvals": 1,
         "denials": 0,
-        "windows": 3,
-        "wallMs": 2801,
+        "windows": 6,
+        "wallMs": 4960,
         "firstTokenMs": 27.6,
-        "firstActionMs": 28.5,
-        "totalMs": 2750.6,
+        "firstActionMs": 28.3,
+        "totalMs": 4907.8,
         "perceiveMs": [
-          23.9,
-          7.6,
-          6.7
+          22.5,
+          8.6,
+          5.9
         ],
         "actMs": [
-          797.5,
-          59.2,
-          139.5,
-          23.4,
-          24.1,
-          23.9,
-          769.1,
-          870,
-          0
+          799.1,
+          59.7,
+          141.6,
+          765.4,
+          740,
+          746.8,
+          741.3,
+          869.9,
+          0.1
         ],
-        "modelMs": 2,
-        "stepsPerSecond": 3.3
+        "modelMs": 2.2,
+        "stepsPerSecond": 1.8
       },
       {
         "name": "shop: search, add, checkout, pay",
@@ -410,29 +410,29 @@
         "turns": 2,
         "approvals": 1,
         "denials": 0,
-        "windows": 3,
-        "wallMs": 2736,
-        "firstTokenMs": 24.7,
-        "firstActionMs": 24.9,
-        "totalMs": 2708.7,
+        "windows": 6,
+        "wallMs": 4927,
+        "firstTokenMs": 23.4,
+        "firstActionMs": 23.5,
+        "totalMs": 4891.8,
         "perceiveMs": [
-          23.2,
+          22.1,
           8.1,
-          6.3
+          6.8
         ],
         "actMs": [
-          800.1,
-          59.6,
-          136.7,
-          21.9,
-          23.8,
-          22,
-          743.4,
-          861.5,
+          808.9,
+          58.2,
+          136.5,
+          738.4,
+          750,
+          743.3,
+          747.8,
+          869.7,
           0
         ],
         "modelMs": 0.9,
-        "stepsPerSecond": 3.3
+        "stepsPerSecond": 1.8
       },
       {
         "name": "shop: search, add, checkout, pay",
@@ -445,29 +445,29 @@
         "turns": 2,
         "approvals": 1,
         "denials": 0,
-        "windows": 3,
-        "wallMs": 2740,
-        "firstTokenMs": 28.1,
-        "firstActionMs": 28.2,
-        "totalMs": 2710.8,
+        "windows": 6,
+        "wallMs": 4923,
+        "firstTokenMs": 28.5,
+        "firstActionMs": 28.5,
+        "totalMs": 4896.4,
         "perceiveMs": [
-          26.6,
-          9.7,
-          5.9
+          27.8,
+          8.9,
+          6.4
         ],
         "actMs": [
-          789.9,
-          60.4,
-          140.9,
-          24.7,
-          24.9,
-          23.9,
-          740.6,
-          861.3,
+          800.8,
+          60,
+          140,
+          747.6,
+          747.2,
+          739.9,
+          755.3,
+          861.4,
           0
         ],
-        "modelMs": 0.4,
-        "stepsPerSecond": 3.3
+        "modelMs": 0.5,
+        "stepsPerSecond": 1.8
       },
       {
         "name": "shop: search, add, checkout, pay",
@@ -480,64 +480,122 @@
         "turns": 2,
         "approvals": 1,
         "denials": 0,
-        "windows": 3,
-        "wallMs": 2735,
-        "firstTokenMs": 28.2,
-        "firstActionMs": 28.2,
-        "totalMs": 2705.8,
+        "windows": 6,
+        "wallMs": 4936,
+        "firstTokenMs": 27.4,
+        "firstActionMs": 27.4,
+        "totalMs": 4909.2,
         "perceiveMs": [
-          26.6,
-          9.1,
-          6.2
+          26.2,
+          8.9,
+          7.4
         ],
         "actMs": [
-          789.6,
-          62,
-          138.6,
-          25.2,
-          23,
-          22.5,
-          742.6,
-          858.1,
-          0.1
-        ],
-        "modelMs": 0.6,
-        "stepsPerSecond": 3.3
-      },
-      {
-        "name": "shop: search, add, checkout, pay",
-        "provider": "scripted",
-        "model": null,
-        "success": true,
-        "agentOk": true,
-        "summary": "Ordered.",
-        "steps": 9,
-        "turns": 2,
-        "approvals": 1,
-        "denials": 0,
-        "windows": 3,
-        "wallMs": 2744,
-        "firstTokenMs": 24.5,
-        "firstActionMs": 24.5,
-        "totalMs": 2709.5,
-        "perceiveMs": [
-          23.2,
-          8.3,
-          5.9
-        ],
-        "actMs": [
-          804.6,
-          58.7,
-          133.9,
-          23.8,
-          21.8,
-          22.8,
+          787.3,
+          61.3,
+          142.3,
+          762.3,
+          751.1,
+          748.9,
           746.1,
-          858.8,
+          865.8,
+          0
+        ],
+        "modelMs": 0.8,
+        "stepsPerSecond": 1.8
+      },
+      {
+        "name": "shop: search, add, checkout, pay",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Ordered.",
+        "steps": 9,
+        "turns": 2,
+        "approvals": 1,
+        "denials": 0,
+        "windows": 6,
+        "wallMs": 4961,
+        "firstTokenMs": 34.3,
+        "firstActionMs": 34.3,
+        "totalMs": 4922.3,
+        "perceiveMs": [
+          33.2,
+          8.1,
+          6.6
+        ],
+        "actMs": [
+          800.6,
+          58.7,
+          142.9,
+          765.8,
+          745.6,
+          744.6,
+          747.6,
+          867.1,
+          0
+        ],
+        "modelMs": 0.7,
+        "stepsPerSecond": 1.8
+      },
+      {
+        "name": "contact form: fill 4 fields, no send",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled, not sent.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "windows": 0,
+        "wallMs": 176,
+        "firstTokenMs": 24.2,
+        "firstActionMs": 24.3,
+        "totalMs": 133.6,
+        "perceiveMs": [
+          22.8
+        ],
+        "actMs": [
+          28.9,
+          26.4,
+          26,
+          27.6,
           0.1
+        ],
+        "modelMs": 0.4,
+        "stepsPerSecond": 37.4
+      },
+      {
+        "name": "contact form: fill 4 fields, no send",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled, not sent.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "windows": 0,
+        "wallMs": 178,
+        "firstTokenMs": 26,
+        "firstActionMs": 26,
+        "totalMs": 136.1,
+        "perceiveMs": [
+          24.3
+        ],
+        "actMs": [
+          33,
+          25.7,
+          25.7,
+          25.4,
+          0
         ],
         "modelMs": 0.3,
-        "stepsPerSecond": 3.3
+        "stepsPerSecond": 36.7
       },
       {
         "name": "contact form: fill 4 fields, no send",
@@ -551,80 +609,22 @@
         "approvals": 0,
         "denials": 0,
         "windows": 0,
-        "wallMs": 168,
-        "firstTokenMs": 22.7,
-        "firstActionMs": 22.8,
-        "totalMs": 125.7,
-        "perceiveMs": [
-          21.3
-        ],
-        "actMs": [
-          29.6,
-          24.7,
-          23.8,
-          24.7,
-          0
-        ],
-        "modelMs": 0.4,
-        "stepsPerSecond": 39.8
-      },
-      {
-        "name": "contact form: fill 4 fields, no send",
-        "provider": "scripted",
-        "model": null,
-        "success": true,
-        "agentOk": true,
-        "summary": "Filled, not sent.",
-        "steps": 5,
-        "turns": 0,
-        "approvals": 0,
-        "denials": 0,
-        "windows": 0,
-        "wallMs": 168,
+        "wallMs": 177,
         "firstTokenMs": 23.9,
-        "firstActionMs": 23.9,
-        "totalMs": 123.3,
+        "firstActionMs": 24,
+        "totalMs": 131.5,
         "perceiveMs": [
-          22.1
+          22.7
         ],
         "actMs": [
-          28,
-          24.6,
-          23.6,
-          23,
-          0
-        ],
-        "modelMs": 0.2,
-        "stepsPerSecond": 40.6
-      },
-      {
-        "name": "contact form: fill 4 fields, no send",
-        "provider": "scripted",
-        "model": null,
-        "success": true,
-        "agentOk": true,
-        "summary": "Filled, not sent.",
-        "steps": 5,
-        "turns": 0,
-        "approvals": 0,
-        "denials": 0,
-        "windows": 0,
-        "wallMs": 136,
-        "firstTokenMs": 21.7,
-        "firstActionMs": 21.7,
-        "totalMs": 119.1,
-        "perceiveMs": [
-          20.1
-        ],
-        "actMs": [
-          26.8,
-          24.1,
-          21.9,
-          24.4,
+          30.1,
+          25.6,
+          26.6,
+          24.9,
           0
         ],
         "modelMs": 0.1,
-        "stepsPerSecond": 42
+        "stepsPerSecond": 38
       },
       {
         "name": "contact form: fill 4 fields, no send",
@@ -638,22 +638,22 @@
         "approvals": 0,
         "denials": 0,
         "windows": 0,
-        "wallMs": 169,
-        "firstTokenMs": 23.4,
+        "wallMs": 175,
+        "firstTokenMs": 23.3,
         "firstActionMs": 23.4,
-        "totalMs": 128.8,
+        "totalMs": 127.5,
         "perceiveMs": [
-          22.2
+          22.4
         ],
         "actMs": [
-          31.5,
-          24.4,
-          25,
-          24.4,
-          0
+          30.3,
+          24.9,
+          24,
+          24.7,
+          0.1
         ],
-        "modelMs": 0.2,
-        "stepsPerSecond": 38.8
+        "modelMs": 0.3,
+        "stepsPerSecond": 39.2
       },
       {
         "name": "contact form: fill 4 fields, no send",
@@ -667,138 +667,22 @@
         "approvals": 0,
         "denials": 0,
         "windows": 0,
-        "wallMs": 164,
-        "firstTokenMs": 24.4,
-        "firstActionMs": 24.4,
-        "totalMs": 125.1,
+        "wallMs": 176,
+        "firstTokenMs": 24.2,
+        "firstActionMs": 24.3,
+        "totalMs": 128.3,
         "perceiveMs": [
-          23.1
+          23.2
         ],
         "actMs": [
-          28.3,
-          24.2,
-          24.3,
+          28.8,
           23.9,
+          25,
+          26,
           0
         ],
         "modelMs": 0.3,
-        "stepsPerSecond": 40
-      },
-      {
-        "name": "inbox (400 rows): 3 checks + archive",
-        "provider": "scripted",
-        "model": null,
-        "success": true,
-        "agentOk": true,
-        "summary": "Done.",
-        "steps": 5,
-        "turns": 0,
-        "approvals": 0,
-        "denials": 0,
-        "windows": 0,
-        "wallMs": 619,
-        "firstTokenMs": 80,
-        "firstActionMs": 80.1,
-        "totalMs": 553.1,
-        "perceiveMs": [
-          78.7
-        ],
-        "actMs": [
-          125.5,
-          113.3,
-          116.6,
-          117.5,
-          0
-        ],
-        "modelMs": 0.3,
-        "stepsPerSecond": 9
-      },
-      {
-        "name": "inbox (400 rows): 3 checks + archive",
-        "provider": "scripted",
-        "model": null,
-        "success": true,
-        "agentOk": true,
-        "summary": "Done.",
-        "steps": 5,
-        "turns": 0,
-        "approvals": 0,
-        "denials": 0,
-        "windows": 0,
-        "wallMs": 595,
-        "firstTokenMs": 74.8,
-        "firstActionMs": 74.8,
-        "totalMs": 561.4,
-        "perceiveMs": [
-          73.6
-        ],
-        "actMs": [
-          128.4,
-          111,
-          118.5,
-          128.5,
-          0
-        ],
-        "modelMs": 0.3,
-        "stepsPerSecond": 8.9
-      },
-      {
-        "name": "inbox (400 rows): 3 checks + archive",
-        "provider": "scripted",
-        "model": null,
-        "success": true,
-        "agentOk": true,
-        "summary": "Done.",
-        "steps": 5,
-        "turns": 0,
-        "approvals": 0,
-        "denials": 0,
-        "windows": 0,
-        "wallMs": 577,
-        "firstTokenMs": 88.6,
-        "firstActionMs": 88.6,
-        "totalMs": 549.1,
-        "perceiveMs": [
-          87.1
-        ],
-        "actMs": [
-          123.2,
-          115.9,
-          110.6,
-          110.8,
-          0
-        ],
-        "modelMs": 0.4,
-        "stepsPerSecond": 9.1
-      },
-      {
-        "name": "inbox (400 rows): 3 checks + archive",
-        "provider": "scripted",
-        "model": null,
-        "success": true,
-        "agentOk": true,
-        "summary": "Done.",
-        "steps": 5,
-        "turns": 0,
-        "approvals": 0,
-        "denials": 0,
-        "windows": 0,
-        "wallMs": 637,
-        "firstTokenMs": 77.7,
-        "firstActionMs": 77.8,
-        "totalMs": 572.3,
-        "perceiveMs": [
-          76.6
-        ],
-        "actMs": [
-          136.2,
-          118.2,
-          122.7,
-          117.2,
-          0
-        ],
-        "modelMs": 0.4,
-        "stepsPerSecond": 8.7
+        "stepsPerSecond": 39
       },
       {
         "name": "inbox (400 rows): 3 checks + archive",
@@ -813,21 +697,137 @@
         "denials": 0,
         "windows": 0,
         "wallMs": 633,
-        "firstTokenMs": 77.9,
-        "firstActionMs": 78.1,
-        "totalMs": 563.3,
+        "firstTokenMs": 78.9,
+        "firstActionMs": 78.9,
+        "totalMs": 590.5,
         "perceiveMs": [
-          76.2
+          78
         ],
         "actMs": [
-          130.1,
-          123,
-          118.6,
-          113.4,
+          132.6,
+          124.7,
+          128.3,
+          125.9,
           0
         ],
-        "modelMs": 0.4,
-        "stepsPerSecond": 8.9
+        "modelMs": 0.1,
+        "stepsPerSecond": 8.5
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Done.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "windows": 0,
+        "wallMs": 613,
+        "firstTokenMs": 83.2,
+        "firstActionMs": 83.2,
+        "totalMs": 583,
+        "perceiveMs": [
+          82.1
+        ],
+        "actMs": [
+          136.3,
+          120.9,
+          119.6,
+          122.8,
+          0.1
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 8.6
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Done.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "windows": 0,
+        "wallMs": 658,
+        "firstTokenMs": 79.1,
+        "firstActionMs": 79.2,
+        "totalMs": 611.1,
+        "perceiveMs": [
+          78.4
+        ],
+        "actMs": [
+          144.5,
+          133.6,
+          126.8,
+          126.9,
+          0
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 8.2
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Done.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "windows": 0,
+        "wallMs": 631,
+        "firstTokenMs": 78.4,
+        "firstActionMs": 78.5,
+        "totalMs": 594,
+        "perceiveMs": [
+          77.7
+        ],
+        "actMs": [
+          137.3,
+          126.5,
+          125.7,
+          125.8,
+          0.1
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 8.4
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Done.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "windows": 0,
+        "wallMs": 650,
+        "firstTokenMs": 89.2,
+        "firstActionMs": 89.3,
+        "totalMs": 587.8,
+        "perceiveMs": [
+          88
+        ],
+        "actMs": [
+          130.3,
+          119.8,
+          119.9,
+          128.4,
+          0
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 8.5
       }
     ]
   },

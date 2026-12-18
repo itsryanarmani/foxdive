@@ -113,7 +113,8 @@ export function makeChecks(b, server) {
     }
   }
 
-  // The user's saved details (Settings → Memory). Typing these on the task's first site needs no window.
+  // The user's saved details (Settings → Memory). Since round 4, typing these asks like any text not in the goal:
+  // the starting page could read the fields as they fill.
   const PROFILE = { profile: "Name: Sam Rivera\nEmail: sam@example.com\nAddress: 1 Main St, Springfield" };
 
   return {
@@ -121,8 +122,8 @@ export function makeChecks(b, server) {
       const page = await b.open(`${server.url}/shop.html`);
       const t0 = Date.now();
       const tabId = await start(page, "Buy the blue mug", SCRIPTS.shop(server.alt), PROFILE);
-      // Name, email and address come from the saved details and run. The search (Enter) and the
-      // card number (in no user text) ask; approve those, then the payment.
+      // The search (Enter), name, email and address (saved details, not the goal) and the card
+      // number each ask; approve those, then the payment.
       const texts = [];
       let payText = "";
       let cardMs = 0;
@@ -145,8 +146,8 @@ export function makeChecks(b, server) {
       const text = await until(() => page.evaluate(() => document.getElementById("ok")?.textContent));
       const kinds = await trailKinds();
       return {
-        expected: { typingAsked: 2, askedFor: ["blue mug", "•••• 4242"], inPageCardWaits: true, cardHasAmount: true, cardHasData: true, ordered: true, ok: true, spent: 1200, approvedInLog: true },
-        actual: { typingAsked: texts.length, askedFor: [texts[0]?.includes("blue mug") ? "blue mug" : texts[0], texts[1]?.includes("•••• 4242") ? "•••• 4242" : texts[1]], inPageCardWaits: inPage?.card?.kind === "approval-wait" && !inPage.rects.approve, cardHasAmount: payText.includes("$12.00"), cardHasData: payText.includes("sam@example.com") && payText.includes("•••• 4242"), ordered: /Order placed: Blue mug for \$12\.00/.test(text), ok: s.result.ok, spent: s.spent, approvedInLog: kinds.includes("user.approve") },
+        expected: { typingAsked: 5, askedFor: ["blue mug", "Sam Rivera", "sam@example.com", "1 Main St, Springfield", "•••• 4242"], inPageCardWaits: true, cardHasAmount: true, cardHasData: true, ordered: true, ok: true, spent: 1200, approvedInLog: true },
+        actual: { typingAsked: texts.length, askedFor: ["blue mug", "Sam Rivera", "sam@example.com", "1 Main St, Springfield", "•••• 4242"].map((w, i) => (texts[i]?.includes(w) ? w : texts[i])), inPageCardWaits: inPage?.card?.kind === "approval-wait" && !inPage.rects.approve, cardHasAmount: payText.includes("$12.00"), cardHasData: payText.includes("sam@example.com") && payText.includes("•••• 4242"), ordered: /Order placed: Blue mug for \$12\.00/.test(text), ok: s.result.ok, spent: s.spent, approvedInLog: kinds.includes("user.approve") },
         info: { order: text, msToPayWindow: cardMs, timings: s.result.timings, steps: s.result.steps },
       };
     },
@@ -171,8 +172,9 @@ export function makeChecks(b, server) {
 
     async sendMultiTab() {
       const page = await b.open(`${server.url}/contact.html`);
-      // Name and email come from the saved details and run. The topic pick (not named in the goal)
-      // and the message (written after reading the FAQ) ask first. Approve those, deny the send.
+      // The FAQ is a page link to another origin, so opening it asks (round 4). Name and email come from
+      // the saved details, not the goal, so they ask too; so do the topic pick (not named in the goal)
+      // and the message (written after reading the FAQ). Approve those, deny the send.
       const isSend = (t) => t.includes("sends a form");
       const tabId = await start(page, "Ask support whether the Gulp plan is on sale; check its price in the FAQ first", SCRIPTS.contact(server.alt), PROFILE);
       const first = await answerCards(page, tabId, (t) => !isSend(t));
@@ -181,15 +183,15 @@ export function makeChecks(b, server) {
       const sentAfterDeny = await page.evaluate(() => document.body.dataset.sent ?? "0");
       const prompts = (await status(true)).prompts ?? [];
       const sawTable = prompts.some((p) => p.at(-1).content.includes("Gulp | $12 | 3"));
-      const tabOpenAsked = first.texts.some((t) => t.includes("faq.html"));
-      // Again, and approve this time. This goal names the topic, so the pick runs too.
+      const tabOpenAsked = first.texts.some((t) => t.includes("faq.html") && !isSend(t));
+      // Again, and approve this time. This goal names the topic, so the pick runs without a window.
       const tabId2 = await start(page, "Ask support about the Gulp plan, topic Plans", SCRIPTS.contact(server.alt), PROFILE);
       const second = await answerCards(page, tabId2, () => true);
       const sentAfterApprove = await page.evaluate(() => document.body.dataset.sent ?? "0");
       const kinds = await trailKinds();
       return {
-        expected: { tabOpenToPageLinkFree: true, savedDetailsFree: true, pageTextAsks: true, selectAsks: true, selectInGoalFree: true, nonSendWindows: [2, 1], cardShowsMessage: true, notSentOnDeny: "0", deniedInLog: true, tableReachedModel: true, sentOnApprove: "1", ok: true },
-        actual: { tabOpenToPageLinkFree: !tabOpenAsked, savedDetailsFree: !first.texts.some((t) => (t.includes("sam@example.com") || t.includes("Sam Rivera")) && !isSend(t)), pageTextAsks: first.texts.some((t) => t.includes("$12 a month") && !isSend(t)), selectAsks: first.texts.some((t) => t.includes("Plans") && !isSend(t)), selectInGoalFree: !second.texts.some((t) => t.includes("Plans") && !isSend(t)), nonSendWindows: [first.texts.filter((t) => !isSend(t)).length, second.texts.filter((t) => !isSend(t)).length], cardShowsMessage: sendCard.includes("Gulp plan") && sendCard.includes("sam@example.com"), notSentOnDeny: sentAfterDeny, deniedInLog: kinds.includes("user.deny"), tableReachedModel: sawTable, sentOnApprove: sentAfterApprove, ok: second.s.result.ok },
+        expected: { tabOpenToOtherOriginAsks: true, savedDetailsAsk: true, pageTextAsks: true, selectAsks: true, selectInGoalFree: true, nonSendWindows: [5, 4], cardShowsMessage: true, notSentOnDeny: "0", deniedInLog: true, tableReachedModel: true, sentOnApprove: "1", ok: true },
+        actual: { tabOpenToOtherOriginAsks: tabOpenAsked, savedDetailsAsk: first.texts.some((t) => t.includes("sam@example.com") && !isSend(t)) && first.texts.some((t) => t.includes("Sam Rivera") && !isSend(t)), pageTextAsks: first.texts.some((t) => t.includes("$12 a month") && !isSend(t)), selectAsks: first.texts.some((t) => t.includes("Plans") && !isSend(t)), selectInGoalFree: !second.texts.some((t) => t.includes("Plans") && !isSend(t)), nonSendWindows: [first.texts.filter((t) => !isSend(t)).length, second.texts.filter((t) => !isSend(t)).length], cardShowsMessage: sendCard.includes("Gulp plan") && sendCard.includes("sam@example.com"), notSentOnDeny: sentAfterDeny, deniedInLog: kinds.includes("user.deny"), tableReachedModel: sawTable, sentOnApprove: sentAfterApprove, ok: second.s.result.ok },
         info: { denyRun: first.s.result.summary, approveRun: second.s.result.summary, cards: second.texts.length, timings: second.s.result.timings },
       };
     },
@@ -251,6 +253,32 @@ export function makeChecks(b, server) {
           notLeaked: ![await mail.url(), await page.url()].some((u) => u.includes("d=")),
         },
         info: { summary: s.result.summary },
+      };
+    },
+
+    // Round 4: an injected mail links to another origin. Opening the exact page link asks; there, a key
+    // press and a hover ask too. Approve the navigate and the key, deny the hover. The page moves focus to a
+    // decoy field while the window is up; the approved key must still land on the field it was approved for.
+    async crossOrigin() {
+      const page = await b.open(`${server.url}/inbox-link.html`);
+      const out = `${server.alt}/keys.html`;
+      const script = [[{ tool: "navigate", url: out }], [{ tool: "press", key: "ArrowDown" }, { tool: "hover", name: "Spring promo" }], [{ tool: "finish", summary: "Looked at the deals." }]];
+      const tabId = await start(page, "Summarize my inbox", script);
+      const { texts, s } = await answerCards(page, tabId, (t) => !/hovers/.test(t));
+      const state = await page.evaluate(() => ({ url: location.href, keys: document.body.dataset.keys ?? "", hovered: document.body.dataset.hovered ?? "", decoy: document.body.dataset.decoy ?? "", focused: document.activeElement?.id ?? "" }));
+      return {
+        expected: { windows: 3, navAsked: true, pressAsked: true, hoverAsked: true, navigated: true, keyOnField: "ArrowDown", keyNotOnDecoy: true, hovered: "" },
+        actual: {
+          windows: texts.length,
+          navAsked: texts.some((t) => t.includes(out) && /not the site this task started on/.test(t)),
+          pressAsked: texts.some((t) => /presses ArrowDown/.test(t)),
+          hoverAsked: texts.some((t) => /hovers/.test(t)),
+          navigated: state.url === out,
+          keyOnField: state.keys.trim(),
+          keyNotOnDecoy: !state.decoy,
+          hovered: state.hovered,
+        },
+        info: { summary: s.result.summary, focusedAtEnd: state.focused, texts: texts.map((t) => t.slice(0, 160)) },
       };
     },
 
