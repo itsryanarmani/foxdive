@@ -41,3 +41,12 @@ JSON block with one placeholder trace row; the publisher fills it. Use Mozilla-n
 - Record a **video** of the full demo run (Playwright recordVideo, 1920x1080 or 1600x1000): `web/video/demo-raw.webm`
   (all four goals, ~60–90 s, with a slow buddy speed so it reads). Also `web/video/clips/*.webm`, one per goal.
 - Write `web/REPORT.md`. Commit in this repo (cbea.ms style, no AI trailers). Do not push or publish.
+
+## Also fix in the extension (before store submission)
+1. Firefox data declaration: keep `required: ["none"]` only if true for the default path. Page text goes to a cloud
+   provider only when the user picks a cloud preset. Declare `optional: ["websiteContent"]` in
+   `browser_specific_settings.gecko.data_collection_permissions`, and when the user selects a cloud preset in Firefox,
+   call `browser.permissions.request({ data_collection: ["websiteContent"] })`; if refused, keep the local preset.
+   Update store/privacy-policy.md and README to say this plainly. addons-linter must stay at 0 errors.
+2. LICENSE and package.json author: "Pooria Arab" (the same holder as foxmate). Keep NOTICE.md.
+3. Re-run `npm run ci:local` and keep it green.
