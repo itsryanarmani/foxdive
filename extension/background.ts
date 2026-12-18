@@ -6,6 +6,7 @@ import { openMemories } from "../src/memory.js";
 import { createProvider, PRESETS } from "../src/providers.js";
 import { parseScript, scriptedProvider } from "../src/scripted.js";
 import { Speculator } from "../src/speculate.js";
+import { hasWebsiteContent, isCloud } from "./consent.js";
 import { openTrail, type Trail } from "../src/trail.js";
 import type { Action, ActionResult, AgentEvent, ChatMessage, Provider } from "../src/types.js";
 import { api, isFirefox, type Tab } from "./api.js";
@@ -215,6 +216,9 @@ async function startTask(tabId: number, goal: string, opts: { hold?: boolean } =
   const events: AgentEvent[] = [];
   let provider: Provider;
   try {
+    if (isCloud(s.preset) && !(await hasWebsiteContent())) {
+      throw new Error("Firefox does not allow Foxdive to send page content to a cloud provider. Pick the cloud preset again in Settings to allow it, or use a local preset.");
+    }
     provider = makeProvider(s);
   } catch (e) {
     driver.setState("error", (e as Error).message);

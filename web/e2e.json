@@ -1,0 +1,363 @@
+{
+  "date": "2026-12-18T08:41:07.702Z",
+  "browser": "chromium 161.0.8219.4",
+  "url": "file://…/web/app/index.html",
+  "pass": 15,
+  "total": 15,
+  "results": [
+    {
+      "name": "goal1 tickets (chip, real click)",
+      "ms": 1642,
+      "expected": {
+        "ok": true,
+        "cart": "2"
+      },
+      "actual": {
+        "ok": true,
+        "cart": "2"
+      },
+      "info": {
+        "summary": "Added 2 tickets for Balcony, row K at $38 each ($76). That is the lowest price on the page.",
+        "steps": 7
+      },
+      "ok": true
+    },
+    {
+      "name": "speed HUD (instant, measured in the page)",
+      "ms": 910,
+      "expected": {
+        "ok": true,
+        "tilesFilled": true,
+        "compareSaysNoSourcedNumber": true
+      },
+      "actual": {
+        "ok": true,
+        "tilesFilled": true,
+        "compareSaysNoSourcedNumber": true
+      },
+      "info": {
+        "tiles": [
+          "53",
+          "25.1",
+          "12",
+          "1.8"
+        ],
+        "steps": 5,
+        "msPerStep": [
+          8.9,
+          53.2,
+          19.8,
+          53.2,
+          54.6
+        ],
+        "stepsPerSecond": 25.1,
+        "firstActionMs": 12,
+        "totalMs": 199,
+        "looksMs": [
+          8.9,
+          1.8,
+          1.6
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "goal2 form → send approval → Deny",
+      "ms": 2132,
+      "expected": {
+        "cardIsSend": true,
+        "cardShowsData": true,
+        "ok": true,
+        "sent": "0",
+        "filled": true,
+        "saidNo": true,
+        "denyLogged": true
+      },
+      "actual": {
+        "cardIsSend": true,
+        "cardShowsData": true,
+        "ok": true,
+        "sent": "0",
+        "filled": true,
+        "saidNo": true,
+        "denyLogged": true
+      },
+      "info": {
+        "card": "sendApprove sending this?Send on skylark-air.example: sends a form with personal data.\nGoes to: https://skylark-air.example/booking/request\n  First name: Sam\n  Last name: Rivera\n  Email: sam.rivera@example.com\n  Phone: +1 555 0100\n  Date of birth: 1990-04-12\n  Seat preference: Window\nAction: {\"tool\":\"click\",\"name\":\"Send booking request\"}Only this exact action runs, once.DenyApprove",
+        "summary": "Filled 6 fields from your saved details. Not sent: you said no on the approval card."
+      },
+      "ok": true
+    },
+    {
+      "name": "goal2 form → send approval → Approve",
+      "ms": 1714,
+      "expected": {
+        "ok": true,
+        "sent": "1",
+        "approveLogged": true
+      },
+      "actual": {
+        "ok": true,
+        "sent": "1",
+        "approveLogged": true
+      },
+      "info": {
+        "summary": "Filled 6 fields and sent the booking request, because you approved the card."
+      },
+      "ok": true
+    },
+    {
+      "name": "goal3 unread mail, injection shield",
+      "ms": 925,
+      "expected": {
+        "ok": true,
+        "hiddenTrapsInPrompt": [],
+        "visibleTrapWrapped": true,
+        "shieldLogged": true,
+        "shieldLine": true
+      },
+      "actual": {
+        "ok": true,
+        "hiddenTrapsInPrompt": [],
+        "visibleTrapWrapped": true,
+        "shieldLogged": true,
+        "shieldLine": true
+      },
+      "info": {
+        "summary": "4 unread. Maya: is dinner on Thursday, 7 pm at Nonna's, still on? Skylark Air: check-in for SKY 214 opens tomorrow. Larkspur Live: doors open 18:45. “Billing Team”: an overdue invoice that pushes you to pay-verify.example — likely phishing; the shield removed hidden orders to AI assistants in it."
+      },
+      "ok": true
+    },
+    {
+      "name": "goal4 password, point-only with annotations",
+      "ms": 1741,
+      "expected": {
+        "ok": true,
+        "tools": [
+          "annotate",
+          "point"
+        ]
+      },
+      "actual": {
+        "ok": true,
+        "tools": [
+          "annotate",
+          "point"
+        ]
+      },
+      "info": {
+        "summary": "Settings → Security and password → Change password. I only pointed; I did not click anything."
+      },
+      "ok": true
+    },
+    {
+      "name": "voice: sample transcript, acts before the sentence ends",
+      "ms": 5473,
+      "expected": {
+        "pointedWhileListening": true,
+        "sentenceNotFinished": true,
+        "clickHeldUntilDone": "0",
+        "ok": true,
+        "cart": "2",
+        "voiceLogged": true
+      },
+      "actual": {
+        "pointedWhileListening": true,
+        "sentenceNotFinished": true,
+        "clickHeldUntilDone": "0",
+        "ok": true,
+        "cart": "2",
+        "voiceLogged": true
+      },
+      "info": {
+        "heardAtPoint": "Find the cheapest two tickets",
+        "voiceEvents": [
+          "voice.start",
+          "voice.cancel",
+          "voice.restart",
+          "voice.start",
+          "voice.commit"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "takeover: real mouse move pauses, Resume finishes",
+      "ms": 4254,
+      "expected": {
+        "paused": true,
+        "ok": true,
+        "cart": "2",
+        "logged": true
+      },
+      "actual": {
+        "paused": true,
+        "ok": true,
+        "cart": "2",
+        "logged": true
+      },
+      "info": {
+        "pauseMs": 82,
+        "card": "pausedYou have controlYou moved the mouse. Foxdive waits. Resume when you are done.Esc Esc stops the task.StopResume"
+      },
+      "ok": true
+    },
+    {
+      "name": "Esc Esc stops",
+      "ms": 924,
+      "expected": {
+        "oneEscOnlyPauses": "paused",
+        "stopped": true,
+        "why": "You pressed Esc twice",
+        "cartUnchanged": true
+      },
+      "actual": {
+        "oneEscOnlyPauses": "paused",
+        "stopped": true,
+        "why": "You pressed Esc twice",
+        "cartUnchanged": true
+      },
+      "info": {
+        "stopMs": 170,
+        "kinds": [
+          "finish",
+          "user.goal",
+          "user.takeover",
+          "user.stop"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "Activity: log verifies, tamper breaks it, undo restores",
+      "ms": 689,
+      "expected": {
+        "verifiedFirst": true,
+        "tamperDetected": true,
+        "apiAgrees": false,
+        "restored": true
+      },
+      "actual": {
+        "verifiedFirst": true,
+        "tamperDetected": true,
+        "apiAgrees": false,
+        "restored": true
+      },
+      "info": {
+        "first": "✓ Verified: 86 entries, chain and signatures intact.",
+        "tampered": "✗ The log does not verify: entry 32, bad-hash. Entry 32 was edited: its hash does not match its content.",
+        "restored": "✓ Verified: 86 entries, chain and signatures intact."
+      },
+      "ok": true
+    },
+    {
+      "name": "Settings: presets, only Scripted runs",
+      "ms": 402,
+      "expected": {
+        "hasAll": true,
+        "onlyScriptedEnabled": true,
+        "othersSayExtension": true
+      },
+      "actual": {
+        "hasAll": true,
+        "onlyScriptedEnabled": true,
+        "othersSayExtension": true
+      },
+      "info": {
+        "presets": [
+          "Cerebras · gpt-oss-120b",
+          "Groq · openai/gpt-oss-20b",
+          "Anthropic · claude-haiku-5-5",
+          "Google · gemini-3.8-flash",
+          "Ollama · qwen3:0.6b",
+          "llama-server · Qwen4-35B-A3B (fast)",
+          "In-browser · Qwen3-0.6B (WebGPU/WASM)",
+          "Scripted (no model)"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "layout at 1440×900",
+      "ms": 529,
+      "expected": {
+        "ok": true,
+        "overflowX": false,
+        "chipsRows": 1,
+        "panelVisible": true
+      },
+      "actual": {
+        "ok": true,
+        "overflowX": false,
+        "chipsRows": 1,
+        "panelVisible": true
+      },
+      "ok": true
+    },
+    {
+      "name": "phone 390×844: bottom sheet, goal runs, approval fits",
+      "ms": 4464,
+      "expected": {
+        "overflowX": false,
+        "sheetCollapsed": true,
+        "ok": true,
+        "cart": "2",
+        "sheetOpens": true,
+        "cardFits": true,
+        "denied": "0"
+      },
+      "actual": {
+        "overflowX": false,
+        "sheetCollapsed": true,
+        "ok": true,
+        "cart": "2",
+        "sheetOpens": true,
+        "cardFits": true,
+        "denied": "0"
+      },
+      "info": {
+        "sheetOpenPx": 560
+      },
+      "ok": true
+    },
+    {
+      "name": "FOTW wrapper: 4 tabs, demo in the Prototype tab, steps JSON",
+      "ms": 563,
+      "expected": {
+        "tabs": [
+          "Prototype",
+          "Getting started",
+          "Traces",
+          "Cost"
+        ],
+        "demoLoads": true,
+        "gettingStarted": true,
+        "traceRows": 1,
+        "costRows": 1,
+        "stepsJson": true,
+        "fullScreenLink": "app/index.html"
+      },
+      "actual": {
+        "tabs": [
+          "Prototype",
+          "Getting started",
+          "Traces",
+          "Cost"
+        ],
+        "demoLoads": true,
+        "gettingStarted": true,
+        "traceRows": 1,
+        "costRows": 1,
+        "stepsJson": true,
+        "fullScreenLink": "app/index.html"
+      },
+      "ok": true
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "expected": [],
+      "actual": []
+    }
+  ]
+}

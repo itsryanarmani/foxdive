@@ -27,7 +27,8 @@ export class PageRuntime {
   readonly perceiver: Perceiver;
   readonly shield: Shield;
   private ov: Overlay | null = null;
-  private lastEsc = 0;
+  /** -Infinity, not 0: performance.now() starts at 0 in each new document, so 0 would make the first Esc count as a second one. */
+  private lastEsc = Number.NEGATIVE_INFINITY;
   private moved = 0;
   private lastMove: { x: number; y: number } | null = null;
   private running = false;
@@ -70,7 +71,7 @@ export class PageRuntime {
       if (e.key === "Escape") {
         const now = performance.now();
         if (now - this.lastEsc < 1000) {
-          this.lastEsc = 0;
+          this.lastEsc = Number.NEGATIVE_INFINITY;
           this.o.onEscEsc?.();
           return;
         }

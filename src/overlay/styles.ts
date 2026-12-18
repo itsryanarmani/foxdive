@@ -45,6 +45,7 @@ export const CSS = `${FOX_CSS}
 .notes{position:absolute;left:0;top:0;width:0;height:0;z-index:2}
 .note-box{position:absolute;border:2.5px solid #f97316;border-radius:8px;background:rgba(249,115,22,.08);pointer-events:none}
 .note-text{position:absolute;background:#f97316;color:#fff;font:600 12px/1.3 system-ui,sans-serif;padding:4px 8px;border-radius:6px;width:max-content;max-width:280px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.2);transform:translateY(-100%)}
+.note-text.below{transform:none}
 .note-arrow{position:absolute;pointer-events:none;overflow:visible}
 /* Command bar */
 .bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(620px,calc(100vw - 24px));z-index:5;pointer-events:auto;display:none}
@@ -67,7 +68,7 @@ export const CSS = `${FOX_CSS}
 .under{display:flex;justify-content:space-between;gap:10px;margin:6px 14px 0;color:#e2e8f0;font-size:12px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .caps{list-style:none;margin:0;padding:0;min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start}
 .caps li{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;background:rgba(15,23,42,.82);max-width:100%;padding:2px 8px;border-radius:6px;margin-top:3px}
-.caps li.old{opacity:.55}
+.caps li.old{color:#cbd5e1;background:rgba(15,23,42,.9)}
 .caps li[data-kind=blocked],.caps li[data-kind=fail]{background:rgba(185,28,28,.9)}
 .caps li[data-kind=shield]{background:rgba(124,58,237,.92)}
 .caps li[data-kind=done]{background:rgba(22,101,52,.92)}

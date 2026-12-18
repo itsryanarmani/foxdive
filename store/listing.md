@@ -70,7 +70,7 @@ Limits in 0.1: no screenshots or vision (pages drawn on a canvas are not underst
 | Host access `http://*/*`, `https://*/*` | Foxdive reads and acts on the pages you ask it to work on, in any tab it opens; and it calls the model provider you picked (Cerebras, Groq, Anthropic, Google, or Ollama/llama-server on 127.0.0.1) directly from the extension. |
 | `offscreen` (Chrome only) | Runs the optional in-browser model in an offscreen document, because a service worker has no WebGPU. Not used unless the user picks the in-browser planner. |
 
-Data collection (Firefox `data_collection_permissions`): `none`. Foxdive sends page content only to the model provider the user picked, as part of the feature the user started.
+Data collection (Firefox `data_collection_permissions`): required `none`, optional `websiteContent`. With the default and local presets nothing leaves the computer. Page content goes to a cloud model provider only when the user picks a cloud preset; Firefox then asks the user for the website-content permission, and if they refuse, Foxdive keeps the local preset.
 
 ## Privacy policy
 

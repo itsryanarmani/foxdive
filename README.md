@@ -57,6 +57,10 @@ With no model set, Foxdive uses the scripted demo planner. Pick a real model in 
 - **Acts while you talk.** With Chrome's live speech recognition, Foxdive starts planning on your partial words once they are stable for 350 ms. Look-only actions (point, scroll, read) run at once; page-changing actions wait until you stop talking and then run with no model wait. If your words change, that early run is cancelled.
 - **Adaptive settle.** After a click, Foxdive waits for 50 ms of DOM quiet (at most 600 ms); after typing, 16 ms.
 
+## Web demo
+
+`web/` is a static demo of the real Foxdive code (overlay, cursor buddy, agent loop, foxgate approvals, foxshield, foxtrail) on three made-up sites in a simulated browser window, with the scripted planner. It needs no server or network, and opens from `file://`. `web/index.html` is the four-tab prototype page (Prototype, Getting started, Traces, Cost); `web/app/index.html` is the demo itself. `npm run build:web` bundles it, `npm run e2e:web` tests it (`web/e2e.json`, `web/shots/`), `npm run video:web` records `web/video/`. See [web/REPORT.md](web/REPORT.md).
+
 ## Model presets
 
 Model names were checked on 2026-12-18. All are editable in Settings, because providers rename models often.
@@ -73,6 +77,8 @@ Model names were checked on 2026-12-18. All are editable in Settings, because pr
 | Scripted | none | — | none | Plays a JSON plan. For demos and tests |
 
 Requests go straight from the extension to the provider you pick. There is no Foxdive server.
+
+**What leaves your computer.** With the default (scripted) preset, Ollama, llama-server or the in-browser model, page text stays on your computer. With a cloud preset (Cerebras, Groq, Claude, Gemini), the goal and a text summary of the page go to that provider. In Firefox, the manifest declares `data_collection_permissions` with `required: ["none"]` and `optional: ["websiteContent"]`. When you pick a cloud preset, Foxdive asks Firefox for the website-content permission. If you say no, it keeps your local preset; if you withdraw it later, cloud tasks refuse to start. Chrome has no such permission; the store listing and the [privacy policy](store/privacy-policy.md) say the same thing.
 
 ## Latency (measured)
 

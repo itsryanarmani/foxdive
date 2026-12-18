@@ -32,6 +32,7 @@ export interface Api {
   commands?: { onCommand: Ev };
   windows: { create(o: object): Promise<{ id?: number }> };
   offscreen?: { createDocument(o: object): Promise<void>; closeDocument(): Promise<void> };
+  permissions?: { request(p: object): Promise<boolean>; contains(p: object): Promise<boolean> };
 }
 
 const g = globalThis as unknown as { browser?: Api; chrome?: Api };

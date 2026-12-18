@@ -105,6 +105,20 @@ test("stop ends a run; pause holds it until resume", async () => {
   assert.equal((await p2).state, "stopped");
 });
 
+test("Esc Esc: stop while paused ends the run and the loop keeps turning", async () => {
+  const { Worker } = await import("node:worker_threads");
+  const w = new Worker(new URL("./stop-paused.worker.mjs", import.meta.url));
+  try {
+    const msg = await Promise.race([
+      new Promise((ok, fail) => { w.once("message", ok); w.once("error", fail); }),
+      new Promise((_, fail) => setTimeout(() => fail(new Error("the agent hung after stop() while paused")), 3000)),
+    ]);
+    assert.equal(msg.state, "stopped");
+  } finally {
+    await w.terminate();
+  }
+});
+
 test("voice: early run holds changes until the final words, and cancels on a change", async () => {
   const events = [];
   const runs = [];

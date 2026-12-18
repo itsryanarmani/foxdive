@@ -1,8 +1,12 @@
 # Foxdive privacy policy
 
-Last updated: 2026-12-18. Applies to the Foxdive browser extension 0.1.x for Firefox and Chrome.
+Last updated: 2026-12-18 (data-collection consent in Firefox). Applies to the Foxdive browser extension 0.1.x for Firefox and Chrome.
 
-**Foxdive collects no data.** It has no server, no account, no analytics, no telemetry, and no ads. The developer receives nothing from your use of Foxdive.
+**The developer collects no data.** Foxdive has no server, no account, no analytics, no telemetry, and no ads. The developer receives nothing from your use of Foxdive.
+
+**By default, nothing leaves your computer.** The default model (the scripted demo), Ollama, llama-server and the in-browser model all run on your computer. Page text leaves your computer only if you pick a cloud model preset (Cerebras, Groq, Anthropic or Google). Then it goes to that provider, and only to it.
+
+**In Firefox, you are asked first.** Foxdive's Firefox manifest declares no required data collection (`required: ["none"]`) and one optional kind: website content (`optional: ["websiteContent"]`). When you pick a cloud preset, Firefox asks you to allow Foxdive to send website content. If you refuse, Foxdive keeps your local preset. If you later withdraw the permission in Firefox's add-on settings, Foxdive refuses to start a cloud task and tells you why.
 
 ## What stays in your browser
 

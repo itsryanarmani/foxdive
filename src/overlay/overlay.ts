@@ -41,6 +41,8 @@ export class Overlay {
   /** Last time the user touched the overlay itself (the takeover detector ignores the next moves). */
   lastOverlayInput = Number.NEGATIVE_INFINITY;
   private state: AgentState = "idle";
+  /** Bumped by release(): a flight or label that started before it must not show up after it. */
+  private gen = 0;
 
   constructor(private doc: Document, private cb: OverlayCallbacks = {}) {
     const old = doc.querySelector(OVERLAY_TAG);
@@ -124,6 +126,7 @@ export class Overlay {
   async fly(box: El["box"] | null, label?: string): Promise<void> {
     if (!box) return;
     clearTimeout(this.returnTimer);
+    const gen = this.gen;
     this.following = false;
     this.showBuddy(true);
     const tx = box[0] + Math.min(box[2] * 0.5, 40) + 8;
@@ -161,7 +164,7 @@ export class Overlay {
       });
       this.place(tx, ty, -35, 1);
     }
-    if (label) this.label(label, tx + 14, ty + 10);
+    if (label && gen === this.gen) void this.label(label, tx + 14, ty + 10);
     setTimeout(() => ring.classList.remove("on"), 700);
   }
 
@@ -182,21 +185,25 @@ export class Overlay {
     b.style.top = `${Math.min(y, w.innerHeight - 40)}px`;
     b.textContent = "";
     b.classList.add("on");
+    const gen = this.gen;
     const per = this.speed === "slow" ? 40 : this.speed === "normal" ? 12 : 0;
-    if (per) for (const ch of text) { b.textContent += ch; await sleep(per); }
+    if (per) for (const ch of text) { if (gen !== this.gen) return; b.textContent += ch; await sleep(per); }
     else b.textContent = text;
   }
 
   /** Points with a label, holds, then drifts back to the pointer. */
   async point(box: El["box"] | null, label: string) {
     if (!box) return;
+    const gen = this.gen;
     await this.fly(box, label || "right here!");
+    if (gen !== this.gen) return;
     clearTimeout(this.returnTimer);
     this.returnTimer = setTimeout(() => this.release(), 3000);
   }
 
   /** Stop pointing; the buddy follows the mouse again. */
   release() {
+    this.gen++;
     this.$(".bubble").classList.remove("on");
     this.following = true;
   }
@@ -221,7 +228,11 @@ export class Overlay {
       const t = this.doc.createElement("div");
       t.className = "note-text";
       t.textContent = text;
-      t.style.cssText = `left:${x}px;top:${Math.max(30, y - 8)}px`;
+      // Above the target when there is room; else below it, so the note never covers what it marks.
+      if (box[1] < 40) {
+        t.classList.add("below");
+        t.style.cssText = `left:${x}px;top:${y + box[3] + 10}px`;
+      } else t.style.cssText = `left:${x}px;top:${y - 8}px`;
       notes.append(t);
     }
   }

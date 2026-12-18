@@ -6,7 +6,7 @@ Date: 2026-12-18. Everything below was run on the build VM (8 × AMD EPYC 7B12, 
 
 ### Gate: `npm run ci:local` passes
 
-lint (oxlint, 0 warnings) → typecheck (TypeScript strict) → unit tests (10/10) → build → zips → addons-linter (**0 errors**, 3 warnings, see below) → E2E (**18/18**). Last run: `FIREFOX=…/firefox-162 npm run ci:local` → exit 0 (2026-12-18 ~07:50 UTC).
+lint (oxlint, 0 warnings) → typecheck (TypeScript strict) → unit tests (11/11) → build → zips → addons-linter (**0 errors**, 3 warnings, see below) → E2E (**18/18**) → web demo E2E (**15/15**, see `web/REPORT.md`). Last run: `FIREFOX=…/firefox-162 npm run ci:local` → exit 0 (2026-12-18, after the web demo and the fixes below).
 
 ### E2E — `artifacts/e2e.json`, screenshots in `artifacts/shots/`
 
@@ -46,6 +46,9 @@ Run under Xvfb: `foxdive try` started Firefox 162 through web-ext with the exten
 - A "Checkout" link was classified as a payment (foxpaw's money words include "check out") and blocked for having no price. Links and "go to checkout" buttons are now navigation; Pay / Place order / Buy are payments.
 - The shield's full scan took ~140 ms on a 2,000-cell page and re-ran after every change. It now has a 40 ms budget in the step loop, re-scans at most every 1.5 s, and always scans fully before page text is read (`read`, `extract`).
 - Small local models: placeholder refs (`"ref":N`) and stray quotes (`"ref":15"`) broke parsing; a batched `finish` could run after a failed step; a button whose `aria-label` stayed the same after the click looked unchanged, so models clicked it again; `textbox:email` confused a 1.7B model. All fixed generically (parser repair, guard, `shows "…"` hint, `(email)` hint).
+- (Found by the web demo E2E) `Agent.stop()` while paused left the resolved pause in place, and `waitIfPaused()` spun on it forever, freezing the page or background (Esc Esc = pause, then stop). Fixed; unit test in a worker with a time limit.
+- (Found by the web demo E2E) One Esc within the first second of a page load counted as Esc Esc (`lastEsc` started at 0, and `performance.now()` restarts per document). Fixed.
+- A pointing label could appear after Stop; page-top annotation notes covered their target; old captions were see-through. Fixed in the overlay.
 - The bench auto-approved every card; it now approves only what the goal asks for and denies the rest (this is how I found that `qwen3:1.7b` tries to send a form it was told not to send — Foxdive's card stopped it).
 
 ## What is stubbed, partial or untested
@@ -63,14 +66,14 @@ Run under Xvfb: `foxdive try` started Firefox 162 through web-ext with the exten
 ## Known risks for store review
 
 1. **Broad host access** (`http://*/*`, `https://*/*`) plus a content script on every page. Needed to act on any page the user asks, in tabs it opens, and to call the chosen model provider. Justification is in `store/listing.md`. Expect questions on CWS.
-2. **Data collection declaration (Firefox).** The manifest says `data_collection_permissions.required: ["none"]`. Foxdive sends page text to the model provider the *user* picks (or to nothing, with local models). Mozilla may consider that "websiteContent" transmission to a third party. **Owner decision needed:** keep `none`, or declare `websiteContent` (and, ideally, request it at run time when a cloud preset is chosen). I did not change it unilaterally.
+2. **Data collection declaration (Firefox) — done.** `required: ["none"]` (true for the default path: scripted, Ollama, llama-server and in-browser presets send nothing) plus `optional: ["websiteContent"]`. Picking a cloud preset in Settings calls `browser.permissions.request({ data_collection: ["websiteContent"] })` from the change handler (`extension/consent.ts`); if refused, the local preset stays selected. The background refuses to start a cloud task without the permission. README, privacy policy, store listing and PUBLISHING say this plainly. The request flow was not E2E-tested (it needs a real permission prompt); addons-linter accepts the manifest. For the Chrome Web Store, PUBLISHING suggests declaring "Website content" (owner's call).
 3. **Bundled third-party code with eval-like constructs.** addons-linter warnings (0 errors): `DANGEROUS_EVAL` in `ort/ort-wasm-simd-threaded.asyncify.mjs` and `browser-model.js` (Transformers.js), and a dynamic `import()` in `browser-model.js`. Both load only when the user picks the in-browser model or opens the voice window. CSP is `script-src 'self' 'wasm-unsafe-eval'`. AMO will need the source archive (`npm run source-archive`).
 4. **Size:** each zip is ~7.3 MB, almost all ONNX Runtime WASM (26 MB unpacked) for the optional in-browser model. The always-loaded code is small (content.js ~100 KB, background.js ~125 KB, not minified).
 5. **`anthropic-dangerous-direct-browser-access`**: the Claude preset calls the API from the browser with the user's own key, which Anthropic allows only with this header. Documented in README.
 6. **Chrome service worker lifetime:** a task waiting a long time on an approval card could be cut off when Chrome stops the worker. Not observed in tests (approvals were seconds).
 7. **Synthetic events:** some sites check `isTrusted`; Foxdive will fail there rather than escalate (no `debugger` permission).
 8. **Engines:** `package.json` says Node ≥ 22 as asked; the fox* dependencies declare Node ≥ 24, so npm on Node 22 prints EBADENGINE warnings (install still works; the CLI and bench ran on Node 22.24).
-9. **Author identity:** commits use `Foxdive <foxdive@users.noreply.github.com>` and `LICENSE`/`package.json` name `itsryanarmani`. Change them before publishing if you prefer your own name.
+9. **Author identity — done.** `LICENSE` and `package.json` name Pooria Arab, the same holder as foxmate. Repository URLs and the gecko id still use `itsryanarmani` (the GitHub account).
 10. Store links in README are placeholders.
 
 ## Layout
@@ -82,6 +85,7 @@ cli/          foxdive try | bench | demo
 e2e/          checks (shared), Chromium and Firefox adapters, web-mount checks, runner
 fixtures/     demo/test pages + tiny static server
 tests/        node:test unit tests
+web/          the static web demo (FOTW prototype wrapper + demo app), its E2E, shots and videos
 store/        listing copy, privacy policy, 1280×800 screenshots
 scripts/      build, lint, icons, source archive, bench → README
 ```

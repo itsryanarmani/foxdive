@@ -1,6 +1,8 @@
 // The options page: model presets and keys, behavior, memory, and the
 // Activity panel that shows and verifies the foxtrail log.
 import { createProvider, PRESETS, type PresetId } from "../src/providers.js";
+import { describeEntry } from "../src/trail.js";
+import { isCloud, requestWebsiteContent } from "./consent.js";
 import { api } from "./api.js";
 import { DEFAULTS, loadSettings, saveSettings, type Settings } from "./settings.js";
 
@@ -34,7 +36,22 @@ function renderPresets() {
       span.textContent = p.label;
       l.append(input, span);
       input.checked = s.preset === p.id;
-      input.addEventListener("change", async () => { s = await saveSettings({ preset: p.id }); fillPreset(); });
+      input.addEventListener("change", () => {
+        const prev = s.preset;
+        // Firefox: a cloud preset sends page text to the provider, so ask for the
+        // websiteContent data-collection permission. The request must start in this handler.
+        const allowed = isCloud(p.id) ? requestWebsiteContent() : Promise.resolve(true);
+        void allowed.then(async (ok) => {
+          if (!ok) {
+            const back = box.querySelector<HTMLInputElement>(`input[value="${prev}"]`);
+            if (back) back.checked = true;
+            $("testOut").textContent = "Firefox did not allow sending page content to a cloud provider, so Foxdive keeps your local preset.";
+            return;
+          }
+          s = await saveSettings({ preset: p.id });
+          fillPreset();
+        });
+      });
       g.append(l);
     }
     box.append(g);
@@ -136,31 +153,13 @@ async function showFacts() {
   }
 }
 
-function detail(kind: string, data: Record<string, unknown>): string {
-  if (kind === "user.goal") return String(data.goal);
-  if (kind === "step") {
-    const a = data.action as Record<string, unknown>;
-    const target = a.ref !== undefined ? ` [${a.ref}]` : a.name ? ` “${a.name}”` : a.url ? ` ${a.url}` : "";
-    const scope = data.scope && data.scope !== "read" ? ` (${data.scope})` : "";
-    return `${a.tool}${target}${scope}${data.note ? ` — ${data.note}` : ""}`;
-  }
-  if (kind === "user.stop" || kind === "user.takeover") return String(data.reason ?? "");
-  if (kind.startsWith("voice.")) return String(data.goal ?? "");
-  if (kind === "user.approve" || kind === "user.deny") return `request ${String(data.id).slice(0, 8)}…`;
-  if (kind === "approval.ask") return String(data.text).split("\n")[0] ?? "";
-  if (kind === "blocked") return String(data.reason);
-  if (kind === "shield") return `${data.hidden} hidden, ${data.instructions} suspicious blocks ignored`;
-  if (kind === "finish") return `${data.ok ? "done" : "not done"}: ${data.summary}`;
-  return JSON.stringify(data).slice(0, 140);
-}
-
 async function showLog(verify = false) {
   const r = (await api.runtime.sendMessage({ op: "trail" })) as { entries: { seq: number; ts: number; kind: string; data: Record<string, unknown> }[]; verify: { ok: boolean; count?: number; index?: number; reason?: string; message?: string } };
   const body = $("log");
   body.replaceChildren(...r.entries.slice(-300).reverse().map((e) => {
     const tr = document.createElement("tr");
     tr.dataset.kind = e.kind;
-    for (const v of [String(e.seq), new Date(e.ts).toLocaleTimeString(), e.kind, detail(e.kind, e.data)]) {
+    for (const v of [String(e.seq), new Date(e.ts).toLocaleTimeString(), e.kind, describeEntry(e.kind, e.data)]) {
       const td = document.createElement("td");
       td.textContent = v;
       tr.append(td);

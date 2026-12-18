@@ -19,6 +19,15 @@ Foxdive is MIT-licensed (see `LICENSE`). It builds on the work below. Thank you.
 | [@huggingface/jinja](https://github.com/huggingface/huggingface.js) — Copyright (c) 2023 Hugging Face | MIT | Chat templates (bundled via Transformers.js). |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (`onnxruntime-web`) — Microsoft | MIT | WASM runtime files in `ort/`, unmodified. |
 
+## Web demo (`web/`, not in the extension)
+
+| Project | License | What the demo takes |
+|---|---|---|
+| [Fira Sans and Fira Mono](https://github.com/mozilla/Fira) — Copyright (c) 2012–2015 The Mozilla Foundation and Telefonica S.A., via [@fontsource](https://fontsource.org/) | SIL OFL 1.1 | Self-hosted Latin `woff2` files in `web/fonts/` and `web/app/fonts/` (licence text in `web/fonts/OFL.txt`). |
+| FOTW prototype template (`WEB-TEMPLATE.md`) | — | The four-tab shell of `web/index.html` (`app.js` and the token classes in `style.css`). |
+
+The demo bundles Foxdive's own code from `src/` and the fox* packages listed above.
+
 Dev-only tools (not shipped in the extension): TypeScript, esbuild, Playwright, Puppeteer (via create-foxkit), addons-linter, web-ext, oxlint, fflate (zip, Copyright (c) 2026 Arjun Barrett, MIT).
 
 ## Ideas, no code

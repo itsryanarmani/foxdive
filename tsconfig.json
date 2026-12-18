@@ -17,5 +17,5 @@
     "rootDir": ".",
     "types": []
   },
-  "include": ["src", "extension"]
+  "include": ["src", "extension", "web/src"]
 }

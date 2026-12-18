@@ -134,7 +134,11 @@ export class Agent {
     if (this.stopped) return;
     this.stopped = true;
     this.turnCtl?.abort(new Stopped());
-    this.paused?.resume();
+    // Clear the pause before waking it: waitIfPaused() loops while `paused` is set,
+    // and a resolved promise left there would spin forever (Esc Esc = pause, then stop).
+    const p = this.paused;
+    this.paused = null;
+    p?.resume();
     this.holding?.release();
     void this.o.trail?.add("user.stop", { reason });
     this.setState("stopped", reason);

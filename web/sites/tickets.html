@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Harbor Lights Orchestra · Larkspur Live</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f7f4ef;color:#1d1b26}
+header{display:flex;align-items:center;gap:18px;padding:12px 28px;background:#251a3d;color:#fff}
+.logo{font:800 20px/1 system-ui;letter-spacing:-.02em}.logo b{color:#ffb547}
+header nav{display:flex;gap:16px}header nav a{color:#d8ccf5;text-decoration:none;font-size:14px}
+.cartbtn{margin-left:auto;background:#ffb547;color:#251a3d;border:0;border-radius:999px;padding:8px 16px;font:700 14px system-ui;cursor:pointer}
+.hero{padding:22px 28px 18px;background:linear-gradient(120deg,#3b2a66,#7b3f71);color:#fff}
+.hero h1{margin:0 0 4px;font-size:26px}.hero p{margin:0;color:#eadff8}
+main{max-width:980px;margin:0 auto;padding:18px 28px 170px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.bar span{color:#5a5670;font-size:14px}
+.sort{background:#fff;border:1px solid #cfc8dc;border-radius:999px;padding:6px 14px;font:600 13px system-ui;cursor:pointer;color:#251a3d}
+.sort[aria-pressed=true]{background:#251a3d;color:#fff;border-color:#251a3d}
+.list{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:14px;background:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 1px 4px rgba(30,20,60,.08)}
+.row h3{margin:0;font-size:16px}.row small{color:#6b6780}
+.price{font:800 19px system-ui;color:#251a3d;min-width:64px;text-align:right}
+select{font:14px system-ui;padding:6px 8px;border:1px solid #cfc8dc;border-radius:8px;background:#fff}
+.add{background:#e8590c;color:#fff;border:0;border-radius:9px;padding:8px 14px;font:700 14px system-ui;cursor:pointer}
+.add.done{background:#2f9e44}
+#cart{position:fixed;right:18px;top:64px;width:300px;background:#fff;border-radius:14px;box-shadow:0 14px 40px rgba(30,20,60,.25);padding:14px 16px;display:none}
+#cart.open{display:block}#cart h2{margin:0 0 8px;font-size:17px}#cart ul{margin:0;padding:0 0 0 18px}#cart .tot{font-weight:800;margin-top:8px}
+@media (max-width:640px){header{padding:10px 14px}header nav{display:none}.hero{padding:16px 14px}.hero h1{font-size:20px}main{padding:14px 12px 190px}.row{grid-template-columns:1fr auto;gap:8px}.row .price{grid-column:2;grid-row:1}#cart{left:12px;right:12px;width:auto}}
+</style></head><body>
+<header><span class="logo">Larkspur<b>Live</b></span><nav><a href="https://tickets.example/concerts">Concerts</a><a href="https://tickets.example/theatre">Theatre</a><a href="https://tickets.example/comedy">Comedy</a></nav><button class="cartbtn" id="cartbtn" type="button" aria-label="Open cart">Cart (<span id="count">0</span>)</button></header>
+<section class="hero"><h1>Harbor Lights Orchestra</h1><p>Sat 9 January, 19:30 · Grand Hall, Port Ellis · 6 ticket types left</p></section>
+<main>
+  <div class="bar"><span>Sort:</span><button class="sort" type="button" id="best" aria-pressed="true">Best seats</button><button class="sort" type="button" id="cheap" aria-pressed="false">Lowest price first</button></div>
+  <ul class="list" id="list"></ul>
+</main>
+<aside id="cart" aria-label="Cart"><h2>Your cart</h2><ul id="items"></ul><p class="tot" id="total">Total: $0.00</p></aside>
+<script>
+const T=[["Floor A, row 3","Front stalls, centre",142],["Floor B, row 11","Stalls, centre",96],["Mezzanine, row D","First balcony, side",64],["Side stalls, row P","Partial view",52],["Balcony, row M","Upper level",41],["Balcony, row K","Upper level, aisle",38]];
+const cart=[];let order="best";
+function el(t,p,...k){const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
+function render(){const L=document.getElementById("list");const rows=order==="cheap"?[...T].sort((a,b)=>a[2]-b[2]):T;L.replaceChildren(...rows.map(([n,d,p])=>{const q=el("select",{});q.setAttribute("aria-label","Quantity for "+n);for(const i of [1,2,3,4])q.append(el("option",{value:i,textContent:i+(i>1?" tickets":" ticket")}));const b=el("button",{type:"button",className:"add",textContent:"Add"});b.setAttribute("aria-label","Add "+n+" to cart");b.onclick=()=>{const k=+q.value;for(let i=0;i<k;i++)cart.push([n,p]);b.textContent="Added ✓";b.classList.add("done");show()};return el("li",{className:"row"},el("div",{},el("h3",{textContent:n}),el("small",{textContent:d})),el("span",{className:"price",textContent:"$"+p}),q,b)}))}
+function show(){document.getElementById("count").textContent=cart.length;document.getElementById("items").replaceChildren(...cart.map(([n,p])=>el("li",{textContent:n+" — $"+p+".00"})));document.getElementById("total").textContent="Total: $"+cart.reduce((s,x)=>s+x[1],0)+".00"}
+for(const id of ["best","cheap"])document.getElementById(id).onclick=()=>{order=id;for(const o of ["best","cheap"])document.getElementById(o).setAttribute("aria-pressed",String(o===id));render()};
+document.getElementById("cartbtn").onclick=()=>document.getElementById("cart").classList.toggle("open");
+render();
+</script></body></html>

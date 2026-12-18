@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-18T08:42:40.149Z",
+  "browser": "firefox/162.0.1",
+  "ok": true,
+  "tickets": {
+    "ok": true,
+    "steps": 7,
+    "cart": "2"
+  },
+  "mail": {
+    "ok": true,
+    "steps": 3,
+    "cart": null
+  },
+  "password": {
+    "ok": true,
+    "steps": 5,
+    "cart": null
+  },
+  "shield": {
+    "hiddenTrapLeaked": false,
+    "visibleWrapped": true
+  },
+  "formDeny": {
+    "card": "approval",
+    "ok": true,
+    "summary": "Filled 6 fields from your saved details. Not sent: you said no on the approval card.",
+    "sent": "0"
+  },
+  "logVerify": {
+    "ok": true,
+    "count": 36
+  },
+  "consoleErrors": []
+}

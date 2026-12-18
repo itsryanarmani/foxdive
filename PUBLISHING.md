@@ -50,7 +50,7 @@ Note: the fox* dependencies declare `engines.node >= 24`; on Node 22, npm prints
 
 6. Listing: copy from `store/listing.md`; privacy policy from `store/privacy-policy.md`; screenshots from `store/screenshots/` (1280×800).
 7. Category: Other. License: MIT. Support site: the GitHub issues URL.
-8. Data collection: the manifest declares `data_collection_permissions.required: ["none"]`.
+8. Data collection: the manifest declares `data_collection_permissions` with `required: ["none"]` (true for the default path: the scripted, Ollama, llama-server and in-browser presets send nothing) and `optional: ["websiteContent"]`, which Foxdive requests with `browser.permissions.request({ data_collection: ["websiteContent"] })` when the user picks a cloud preset.
 
 ## 3. Chrome Web Store (CWS)
 
@@ -61,7 +61,7 @@ Note: the fox* dependencies declare `engines.node >= 24`; on Node 22, npm prints
    - Single purpose: "An AI agent that reads and acts on the web page the user asks it to, by voice or text."
    - Permission justifications: copy the table in `store/listing.md` (`storage`, `scripting`, `offscreen`, host access).
    - Remote code: **No**. All code ships in the package; models are data files fetched from pinned Hugging Face commits and hash-checked.
-   - Data usage: check none of the data types are collected. Certify the three disclosures (no sale, no unrelated use, no creditworthiness).
+   - Data usage: the developer collects nothing, but with a cloud preset the extension sends website content to the provider the user picked. The careful answer is to tick **Website content** (sent only to the user-chosen model provider, for the feature the user started) and certify the three disclosures (no sale, no unrelated use, no creditworthiness). Owner's call.
    - Privacy policy URL: publish `store/privacy-policy.md` (for example on GitHub) and paste the URL.
 5. Submit for review. Expect questions about broad host access; the justification is in the listing.
 

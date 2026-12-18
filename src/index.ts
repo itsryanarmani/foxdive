@@ -13,5 +13,5 @@ export { createShield, type Shield, type ShieldSummary } from "./shield.js";
 export { createPerceiver, formatEl, formatSnapshot, type Perceiver } from "./snapshot.js";
 export { Speculator, type SpeculativeRun } from "./speculate.js";
 export { ActionStream, pointTags, stripTags, toAction, type Parsed } from "./stream.js";
-export { memoryTrail, openTrail, type Trail } from "./trail.js";
+export { describeEntry, memoryTrail, openTrail, type Trail } from "./trail.js";
 export type * from "./types.js";
