@@ -6,7 +6,8 @@ import { openMemories } from "../src/memory.js";
 import { createProvider, PRESETS } from "../src/providers.js";
 import { parseScript, scriptedProvider } from "../src/scripted.js";
 import { Speculator } from "../src/speculate.js";
-import { hasWebsiteContent, isCloud } from "./consent.js";
+import { hasWebsiteContent, sendsOffDevice } from "./consent.js";
+import { allowMessage, fromExtension } from "./policy.js";
 import { openTrail, type Trail } from "../src/trail.js";
 import type { Action, ActionResult, AgentEvent, ChatMessage, Provider } from "../src/types.js";
 import { api, isFirefox, type Tab } from "./api.js";
@@ -63,15 +64,37 @@ function waitLoad(tabId: number, timeoutMs = 15_000): Promise<void> {
   });
 }
 
-async function tabsLine(current: number): Promise<string> {
+/** True if the goal names this tab: its title, its host, or a word of its host (e.g. "github"). */
+function goalNames(goal: string, t: { title?: string; url?: string }): boolean {
+  const g = goal.toLowerCase();
+  const title = (t.title ?? "").trim().toLowerCase();
+  if (title.length >= 3 && g.includes(title)) return true;
+  let host = "";
+  try { host = new URL(t.url ?? "").hostname.replace(/^www\./, ""); } catch { return false; }
+  if (!host) return false;
+  return g.includes(host) || host.split(".").slice(0, -1).some((w) => w.length >= 4 && /^[a-z0-9-]+$/.test(w) && new RegExp(`\\b${w}\\b`).test(g));
+}
+
+/**
+ * The tabs the model may see: the ones this task started on or opened, and
+ * others only when the user's goal names them. Other tabs' titles can hold
+ * private data (mail subjects) and are an injection target.
+ */
+async function tabsLine(current: number, owned: ReadonlySet<number>, goal: string): Promise<string> {
   const tab = await api.tabs.get(current);
   const tabs = await api.tabs.query({ windowId: tab.windowId });
-  return tabs.slice(0, 8).map((t: Tab) => `[${t.id}] ${(t.title ?? "").slice(0, 40)}${t.id === current ? " (current)" : ""}`).join("; ");
+  return tabs
+    .filter((t: Tab) => t.id !== undefined && (owned.has(t.id) || goalNames(goal, t)))
+    .slice(0, 8)
+    .map((t: Tab) => `[${t.id}] ${(t.title ?? "").slice(0, 40)}${t.id === current ? " (current)" : ""}`)
+    .join("; ");
 }
 
 /** The Driver for a task: one current tab, which tab actions can change. */
 function extensionDriver(startTab: number, s: Settings, goal: string): Driver & { tabId: () => number } {
   let tabId = startTab;
+  /** Tabs this task started on or opened (or the user approved a switch to). */
+  const owned = new Set<number>([startTab]);
   // Send first; inject the content script only when nothing answers (saves a round trip per step).
   const page = async <T>(m: Record<string, unknown>): Promise<T> => {
     try {
@@ -92,12 +115,16 @@ function extensionDriver(startTab: number, s: Settings, goal: string): Driver & 
     tabId: () => tabId,
     async observe(force) {
       const r = await page<{ obs: never; shield: never; host: string }>({ op: "observe", force });
-      return { ...r, tabs: await tabsLine(tabId).catch(() => undefined) };
+      return { ...r, tabs: await tabsLine(tabId, owned, goal).catch(() => undefined) };
     },
     classify: (a) => page({ op: "classify", action: a }),
-    async act(a, fingerprint) {
+    async tabInfo(id) {
+      const t = await api.tabs.get(id).catch(() => null);
+      return t ? { owned: owned.has(id), url: t.url ?? "" } : null;
+    },
+    async act(a, bind) {
       try {
-        const r = await page<ActionResult>({ op: "act", action: a, fingerprint });
+        const r = await page<ActionResult>({ op: "act", action: a, bind });
         if (r.navigated) await settleNav();
         return r;
       } catch (e) {
@@ -118,17 +145,22 @@ function extensionDriver(startTab: number, s: Settings, goal: string): Driver & 
     async tab(a: Action) {
       if (a.op === "switch") {
         if (a.tab === undefined) return { ok: false, note: "Which tab? Give its id." };
+        // The agent asked the user first if the task did not open this tab.
         await api.tabs.update(a.tab, { active: true });
         tabId = a.tab;
+        owned.add(tabId);
         await ensureContent(tabId);
         await send(tabId, { op: "open-bar", goal }).catch(() => undefined);
         return { ok: true, note: `Switched to tab ${a.tab}.`, navigated: true };
       }
       if (a.op === "close") {
         const t = await api.tabs.get(tabId);
-        const back = t.openerTabId ?? (await api.tabs.query({ windowId: t.windowId })).find((x: Tab) => x.id !== tabId)?.id;
+        // Go back only to a tab of this task (the opener first), never to some other tab in the window.
+        const open = new Set((await api.tabs.query({ windowId: t.windowId })).map((x: Tab) => x.id));
+        owned.delete(tabId);
+        const back = [t.openerTabId, ...[...owned].reverse()].find((id) => id !== undefined && owned.has(id) && open.has(id));
         await api.tabs.remove(tabId);
-        if (back === undefined) return { ok: false, note: "That was the last tab." };
+        if (back === undefined) return { ok: false, note: "That was the last tab of this task." };
         tabId = back;
         await api.tabs.update(tabId, { active: true });
         await ensureContent(tabId);
@@ -138,6 +170,7 @@ function extensionDriver(startTab: number, s: Settings, goal: string): Driver & 
       if (!a.url || !/^https?:\/\//i.test(a.url)) return { ok: false, note: "Open needs an http(s) url." };
       const t = await api.tabs.create({ url: a.url, active: true, openerTabId: tabId });
       tabId = t.id as number;
+      owned.add(tabId);
       await settleNav();
       return { ok: true, note: `Opened ${a.url} in a new tab [${tabId}].`, navigated: true };
     },
@@ -216,8 +249,8 @@ async function startTask(tabId: number, goal: string, opts: { hold?: boolean } =
   const events: AgentEvent[] = [];
   let provider: Provider;
   try {
-    if (isCloud(s.preset) && !(await hasWebsiteContent())) {
-      throw new Error("Firefox does not allow Foxdive to send page content to a cloud provider. Pick the cloud preset again in Settings to allow it, or use a local preset.");
+    if (sendsOffDevice(s.preset, s.baseURLs[s.preset]) && !(await hasWebsiteContent())) {
+      throw new Error("Firefox does not allow Foxdive to send page content off this computer (a cloud preset, or a base URL that is not on this computer). Pick the preset again in Settings to allow it, or use a local one.");
     }
     provider = makeProvider(s);
   } catch (e) {
@@ -263,8 +296,10 @@ function voiceFor(tabId: number): Speculator {
 // --- Messages ----------------------------------------------------------------
 
 type Msg = { op: string; [k: string]: unknown };
-async function handle(m: Msg, sender: { tab?: Tab }): Promise<unknown> {
-  const tabId = typeof m.tabId === "number" ? m.tabId : sender.tab?.id;
+type Sender = { tab?: Tab; url?: string };
+async function handle(m: Msg, sender: Sender): Promise<unknown> {
+  // A content script acts on its own tab only; Foxdive's pages may name a tab.
+  const tabId = fromExtension(sender, api.runtime.getURL("")) && typeof m.tabId === "number" ? m.tabId : sender.tab?.id;
   switch (m.op) {
     case "hello": return pageOptions(await loadSettings());
     case "submit": {
@@ -327,7 +362,11 @@ async function handle(m: Msg, sender: { tab?: Tab }): Promise<unknown> {
   }
 }
 
-api.runtime.onMessage.addListener((m: Msg, sender: { tab?: Tab }, reply: (v: unknown) => void) => {
+api.runtime.onMessage.addListener((m: Msg, sender: Sender, reply: (v: unknown) => void) => {
+  if (!m || typeof m.op !== "string" || !allowMessage(m.op, sender, api.runtime.getURL(""))) {
+    reply({ error: "Foxdive does not take this message from a web page." });
+    return false;
+  }
   handle(m, sender).then(reply, (e: Error) => reply({ error: e?.message ?? String(e) }));
   return true;
 });

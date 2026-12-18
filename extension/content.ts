@@ -3,7 +3,7 @@
 // asked for. The agent loop itself runs in the background, so it survives
 // navigations and spans tabs.
 import { PageRuntime } from "../src/page.js";
-import type { Action } from "../src/types.js";
+import type { Action, Risk } from "../src/types.js";
 import { api } from "./api.js";
 
 declare global {
@@ -78,7 +78,7 @@ if (!window.__foxdive) {
       case "options": rt.setOptions(m.options as object); return answer(true);
       case "observe": return answer(rt.observe(!!m.force));
       case "classify": return answer(rt.classify(a));
-      case "act": return answer(rt.act(a, m.fingerprint as string | undefined));
+      case "act": return answer(rt.act(a, m.bind as Risk | undefined));
       case "fly": return answer(rt.fly(a).then(() => true));
       case "point": return answer(rt.point(m.target as { ref?: number }, String(m.label ?? "")));
       case "annotate": return answer(rt.annotate(a));

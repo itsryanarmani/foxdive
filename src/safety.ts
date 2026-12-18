@@ -42,7 +42,7 @@ function formFields(form: HTMLFormElement): { name: string; value: string }[] {
     let value = f.tagName === "SELECT" ? ((f as unknown as HTMLSelectElement).selectedOptions[0]?.text ?? "") : f.value;
     if (f.type === "password") value = value ? "•••• (hidden)" : "";
     else if (/card|cc-number/i.test(`${f.name} ${f.autocomplete}`) && value.length > 8) value = `•••• ${value.slice(-4)}`;
-    if (value) out.push({ name: label, value: value.slice(0, 200) });
+    if (value) out.push({ name: label, value });
   }
   return out;
 }
@@ -62,6 +62,30 @@ function amountFor(el: Element, form: HTMLFormElement | null): Risk["amount"] | 
   return line ? parseMoney(line) : undefined;
 }
 
+const TEXTBOX = "textarea,[contenteditable]:not([contenteditable=false]),[role=textbox]";
+const BUTTONISH = "button,[role=button],input[type=button],input[type=submit],input[type=image]";
+const SEND_HINT = /\b(send|post|reply|submit)\b/i;
+const isTextbox = (el: Element) => el.matches(TEXTBOX) || (el as HTMLElement).isContentEditable;
+const textOf = (el: Element) => ("value" in el && typeof (el as HTMLTextAreaElement).value === "string" ? (el as HTMLTextAreaElement).value : (el as HTMLElement).innerText ?? "");
+
+/** The message box an icon button sits next to: a textbox within three levels up. */
+function composerBox(el: Element): Element | null {
+  let n: Element | null = el.parentElement;
+  for (let i = 0; n && i < 3; i++, n = n.parentElement) {
+    const box = n.querySelector(TEXTBOX);
+    if (box) return box;
+  }
+  return null;
+}
+
+/** The URL a click on `el` goes to, when it is on another origin than the page. */
+function leavesTo(el: Element, form: HTMLFormElement | null, win: Window): string | undefined {
+  const a = el.closest("a[href]") as HTMLAnchorElement | null;
+  const raw = a ? a.href : form && ((el as HTMLButtonElement).type === "submit" || el.tagName === "INPUT") ? new URL((el as HTMLButtonElement).getAttribute("formaction") || form.getAttribute("action") || win.location.href, win.location.href).href : "";
+  if (!/^https?:/i.test(raw)) return undefined;
+  return new URL(raw).origin !== win.location.origin ? raw : undefined;
+}
+
 /** What an action does, from the page's point of view. Runs in the page. */
 export function classify(doc: Document, p: Perceiver, a: Action): Risk {
   const win = doc.defaultView as Window & typeof globalThis;
@@ -73,7 +97,9 @@ export function classify(doc: Document, p: Perceiver, a: Action): Risk {
   }
   let el: Element | null = null;
   if (a.tool === "press") {
-    el = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null;
+    // After an approval the focus is on the card, so an approved press names its element by ref.
+    const t = a.ref !== undefined ? resolve(p, a) : null;
+    el = t && "el" in t ? t.el : doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null;
     if (!el || !/^enter$/i.test(a.key ?? "Enter")) return { scope: "read", why: "a key press" };
   } else {
     const t = resolve(p, a);
@@ -81,6 +107,7 @@ export function classify(doc: Document, p: Perceiver, a: Action): Risk {
     el = t.el;
   }
   const fp = fingerprint(el);
+  const bound = a.tool === "press" ? { ref: p.refOf(el) } : {};
   const label = labelOf(el);
   const input = el as HTMLInputElement;
   const form = (input.form ?? el.closest("form")) as HTMLFormElement | null;
@@ -89,9 +116,16 @@ export function classify(doc: Document, p: Perceiver, a: Action): Risk {
     (el instanceof win.HTMLInputElement && (input.type === "submit" || input.type === "image"));
   const entersForm = (a.tool === "press" || (a.tool === "type" && a.enter)) && !!form && el.tagName === "INPUT";
   const target = form ? new URL(form.getAttribute("action") || win.location.href, win.location.href).href : win.location.href;
+  const leaves = a.tool === "click" || entersForm ? leavesTo(el, form, win) : undefined;
+  const where = leaves ? { leaves } : {};
 
   const sensitive = input.type === "password" || /^cc-|one-time-code/.test(input.autocomplete ?? "") || SECRET.test(`${input.name ?? ""} ${input.id ?? ""} ${el.getAttribute("aria-label") ?? ""} ${input.labels?.[0]?.innerText ?? ""}`);
   if (a.tool === "type" && !a.enter) return { scope: "fill", why: "types into a field", fingerprint: fp, ...(sensitive ? { sensitive } : {}) };
+  // Chat boxes send on Enter with no form: Enter in a textarea, contenteditable or textbox is a send.
+  if ((a.tool === "press" || a.tool === "type") && isTextbox(el)) {
+    const text = a.tool === "type" ? (a.text ?? "") : textOf(el);
+    return { scope: "send", why: "presses Enter in a message box, which sends it", fields: [{ name: label.slice(0, 40) || "Message", value: text }], target, fingerprint: fp, ...bound };
+  }
   if (a.tool === "select" || a.tool === "drag") return { scope: "fill", why: "changes a field", fingerprint: fp };
 
   // Money first: a pay button needs an approval and counts against the cap.
@@ -101,21 +135,28 @@ export function classify(doc: Document, p: Perceiver, a: Action): Risk {
   const toCheckout = /^(?:proceed to |go to |continue to )?check ?-?out\b/i.test(label) && !parseMoney(label);
   const isLink = el.tagName === "A" && /^https?:/i.test((el as HTMLAnchorElement).href) && !(el as HTMLAnchorElement).getAttribute("href")?.startsWith("#");
   if (!toCheckout && !isLink && (PAY_WORDS.test(label) || danger === "spend money" || el.closest("[data-foxdive-pay]"))) {
-    return { scope: "pay", why: `“${label.slice(0, 50)}” spends money`, amount: amountFor(el, form), fields: form ? formFields(form) : [], target, fingerprint: fp };
+    return { scope: "pay", why: `“${label.slice(0, 50)}” spends money`, amount: amountFor(el, form), fields: form ? formFields(form) : [], target, fingerprint: fp, ...bound };
   }
-  if (danger && danger !== "spend money" && !isLink) return { scope: "danger", why: `“${label.slice(0, 50)}” would ${danger}`, target, fingerprint: fp };
+  if (danger && danger !== "spend money" && !isLink) return { scope: "danger", why: `“${label.slice(0, 50)}” would ${danger}`, target, fingerprint: fp, ...bound };
   if (isSubmitter || entersForm) {
     const fields = form ? formFields(form) : [];
     const personal = fields.some((f) => PERSONAL.test(f.name)) || form?.querySelector("textarea,input[type=email],input[type=tel],input[type=password]") !== null;
     const post = (form?.method ?? "get").toLowerCase() === "post";
     const searchy = !personal && !post && (form?.getAttribute("role") === "search" || !!form?.querySelector("input[type=search]") || fields.length <= 1);
-    if (!searchy) return { scope: "send", why: personal ? "sends a form with personal data" : "sends a form", fields, target, fingerprint: fp };
-    return { scope: "read", why: "a search", fingerprint: fp };
+    if (!searchy) return { scope: "send", why: personal ? "sends a form with personal data" : "sends a form", fields, target, fingerprint: fp, ...bound, ...where };
+    return { scope: "read", why: "a search", fingerprint: fp, ...bound, ...where };
+  }
+  // An icon button (no visible text) in a composer: next to a message box, or titled send / post / reply / submit.
+  if (a.tool === "click" && el.matches(BUTTONISH) && !(el as HTMLElement).innerText?.trim() && !(el.tagName === "INPUT" && input.value)) {
+    const box = composerBox(el);
+    if (box || SEND_HINT.test(`${el.getAttribute("aria-label") ?? ""} ${el.getAttribute("title") ?? ""}`)) {
+      return { scope: "send", why: "an icon button next to a message box; it likely sends it", fields: box ? [{ name: labelOf(box).slice(0, 40) || "Message", value: textOf(box) }] : [], target, fingerprint: fp, ...bound, ...where };
+    }
   }
   if (a.tool === "click" && SEND_WORDS.test(label) && /^(send|post|publish|reply|tweet|share|comment|email|transfer|invite)\b/i.test(label)) {
-    return { scope: "send", why: `“${label.slice(0, 50)}” sends something`, target, fingerprint: fp };
+    return { scope: "send", why: `“${label.slice(0, 50)}” sends something`, target, fingerprint: fp, ...bound, ...where };
   }
-  return { scope: "read", why: "a click", fingerprint: fp };
+  return { scope: "read", why: a.tool === "press" ? "a key press" : "a click", fingerprint: fp, ...bound, ...where };
 }
 
 export interface Approval {
@@ -151,7 +192,7 @@ export function describeApproval(a: Action, r: Risk, host: string): string {
   if (r.amount) lines.push(`Amount: ${r.amount.text} (${(r.amount.value / 100).toFixed(2)} ${r.amount.currency})`);
   if (r.target) lines.push(`Goes to: ${r.target}`);
   for (const f of r.fields ?? []) lines.push(`  ${f.name}: ${f.value}`);
-  lines.push(`Action: ${JSON.stringify(a)}`);
+  lines.push(`Action: ${JSON.stringify(r.sensitive && a.text ? { ...a, text: mask(a.text) } : a)}`);
   return lines.join("\n");
 }
 

@@ -1123,7 +1123,13 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
         return { ok: true, note: `Extracted ${text.length} characters.`, data: text };
       }
       case "press": {
-        const target = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : doc.body;
+        let target = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : doc.body;
+        if (a.ref !== void 0) {
+          const t2 = resolve(p, a);
+          if ("error" in t2) return { ok: false, note: t2.error, stale: t2.stale };
+          target = t2.el;
+          target.focus?.({ preventScroll: true });
+        }
         const name = a.key ?? "Enter";
         const { go, k } = key(target, name);
         if (go && k.key === "Enter") {
@@ -1262,7 +1268,7 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
       let value = f.tagName === "SELECT" ? f.selectedOptions[0]?.text ?? "" : f.value;
       if (f.type === "password") value = value ? "\u2022\u2022\u2022\u2022 (hidden)" : "";
       else if (/card|cc-number/i.test(`${f.name} ${f.autocomplete}`) && value.length > 8) value = `\u2022\u2022\u2022\u2022 ${value.slice(-4)}`;
-      if (value) out.push({ name: label, value: value.slice(0, 200) });
+      if (value) out.push({ name: label, value });
     }
     return out;
   }
@@ -1278,6 +1284,25 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
     const text = scope.innerText ?? "";
     const line = text.split("\n").find((l) => /\btotal\b/i.test(l) && MONEY.test(l));
     return line ? parseMoney2(line) : void 0;
+  }
+  var TEXTBOX = "textarea,[contenteditable]:not([contenteditable=false]),[role=textbox]";
+  var BUTTONISH = "button,[role=button],input[type=button],input[type=submit],input[type=image]";
+  var SEND_HINT = /\b(send|post|reply|submit)\b/i;
+  var isTextbox = (el2) => el2.matches(TEXTBOX) || el2.isContentEditable;
+  var textOf2 = (el2) => "value" in el2 && typeof el2.value === "string" ? el2.value : el2.innerText ?? "";
+  function composerBox(el2) {
+    let n = el2.parentElement;
+    for (let i = 0; n && i < 3; i++, n = n.parentElement) {
+      const box = n.querySelector(TEXTBOX);
+      if (box) return box;
+    }
+    return null;
+  }
+  function leavesTo(el2, form, win) {
+    const a = el2.closest("a[href]");
+    const raw = a ? a.href : form && (el2.type === "submit" || el2.tagName === "INPUT") ? new URL(el2.getAttribute("formaction") || form.getAttribute("action") || win.location.href, win.location.href).href : "";
+    if (!/^https?:/i.test(raw)) return void 0;
+    return new URL(raw).origin !== win.location.origin ? raw : void 0;
   }
   function classify(doc, p, a) {
     const win = doc.defaultView;
@@ -1300,7 +1325,8 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
     }
     let el2 = null;
     if (a.tool === "press") {
-      el2 = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null;
+      const t = a.ref !== void 0 ? resolve(p, a) : null;
+      el2 = t && "el" in t ? t.el : doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null;
       if (!el2 || !/^enter$/i.test(a.key ?? "Enter")) return { scope: "read", why: "a key press" };
     } else {
       const t = resolve(p, a);
@@ -1308,34 +1334,47 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
       el2 = t.el;
     }
     const fp = fingerprint(el2);
+    const bound = a.tool === "press" ? { ref: p.refOf(el2) } : {};
     const label = labelOf(el2);
     const input = el2;
     const form = input.form ?? el2.closest("form");
     const isSubmitter = el2 instanceof win.HTMLButtonElement && (el2.type === "submit" || !el2.getAttribute("type")) && !!form || el2 instanceof win.HTMLInputElement && (input.type === "submit" || input.type === "image");
     const entersForm = (a.tool === "press" || a.tool === "type" && a.enter) && !!form && el2.tagName === "INPUT";
     const target = form ? new URL(form.getAttribute("action") || win.location.href, win.location.href).href : win.location.href;
+    const leaves = a.tool === "click" || entersForm ? leavesTo(el2, form, win) : void 0;
+    const where = leaves ? { leaves } : {};
     const sensitive2 = input.type === "password" || /^cc-|one-time-code/.test(input.autocomplete ?? "") || SECRET.test(`${input.name ?? ""} ${input.id ?? ""} ${el2.getAttribute("aria-label") ?? ""} ${input.labels?.[0]?.innerText ?? ""}`);
     if (a.tool === "type" && !a.enter) return { scope: "fill", why: "types into a field", fingerprint: fp, ...sensitive2 ? { sensitive: sensitive2 } : {} };
+    if ((a.tool === "press" || a.tool === "type") && isTextbox(el2)) {
+      const text = a.tool === "type" ? a.text ?? "" : textOf2(el2);
+      return { scope: "send", why: "presses Enter in a message box, which sends it", fields: [{ name: label.slice(0, 40) || "Message", value: text }], target, fingerprint: fp, ...bound };
+    }
     if (a.tool === "select" || a.tool === "drag") return { scope: "fill", why: "changes a field", fingerprint: fp };
     const danger = risky(label);
     const toCheckout = /^(?:proceed to |go to |continue to )?check ?-?out\b/i.test(label) && !parseMoney2(label);
     const isLink = el2.tagName === "A" && /^https?:/i.test(el2.href) && !el2.getAttribute("href")?.startsWith("#");
     if (!toCheckout && !isLink && (PAY_WORDS.test(label) || danger === "spend money" || el2.closest("[data-foxdive-pay]"))) {
-      return { scope: "pay", why: `\u201C${label.slice(0, 50)}\u201D spends money`, amount: amountFor(el2, form), fields: form ? formFields(form) : [], target, fingerprint: fp };
+      return { scope: "pay", why: `\u201C${label.slice(0, 50)}\u201D spends money`, amount: amountFor(el2, form), fields: form ? formFields(form) : [], target, fingerprint: fp, ...bound };
     }
-    if (danger && danger !== "spend money" && !isLink) return { scope: "danger", why: `\u201C${label.slice(0, 50)}\u201D would ${danger}`, target, fingerprint: fp };
+    if (danger && danger !== "spend money" && !isLink) return { scope: "danger", why: `\u201C${label.slice(0, 50)}\u201D would ${danger}`, target, fingerprint: fp, ...bound };
     if (isSubmitter || entersForm) {
       const fields = form ? formFields(form) : [];
       const personal = fields.some((f) => PERSONAL.test(f.name)) || form?.querySelector("textarea,input[type=email],input[type=tel],input[type=password]") !== null;
       const post = (form?.method ?? "get").toLowerCase() === "post";
       const searchy = !personal && !post && (form?.getAttribute("role") === "search" || !!form?.querySelector("input[type=search]") || fields.length <= 1);
-      if (!searchy) return { scope: "send", why: personal ? "sends a form with personal data" : "sends a form", fields, target, fingerprint: fp };
-      return { scope: "read", why: "a search", fingerprint: fp };
+      if (!searchy) return { scope: "send", why: personal ? "sends a form with personal data" : "sends a form", fields, target, fingerprint: fp, ...bound, ...where };
+      return { scope: "read", why: "a search", fingerprint: fp, ...bound, ...where };
+    }
+    if (a.tool === "click" && el2.matches(BUTTONISH) && !el2.innerText?.trim() && !(el2.tagName === "INPUT" && input.value)) {
+      const box = composerBox(el2);
+      if (box || SEND_HINT.test(`${el2.getAttribute("aria-label") ?? ""} ${el2.getAttribute("title") ?? ""}`)) {
+        return { scope: "send", why: "an icon button next to a message box; it likely sends it", fields: box ? [{ name: labelOf(box).slice(0, 40) || "Message", value: textOf2(box) }] : [], target, fingerprint: fp, ...bound, ...where };
+      }
     }
     if (a.tool === "click" && SEND_WORDS.test(label) && /^(send|post|publish|reply|tweet|share|comment|email|transfer|invite)\b/i.test(label)) {
-      return { scope: "send", why: `\u201C${label.slice(0, 50)}\u201D sends something`, target, fingerprint: fp };
+      return { scope: "send", why: `\u201C${label.slice(0, 50)}\u201D sends something`, target, fingerprint: fp, ...bound, ...where };
     }
-    return { scope: "read", why: "a click", fingerprint: fp };
+    return { scope: "read", why: a.tool === "press" ? "a key press" : "a click", fingerprint: fp, ...bound, ...where };
   }
   var TOOL_FOR = { read: "look", fill: "fill", send: "send", pay: "pay", danger: "danger" };
   var mask = (t) => t.length > 8 ? `\u2022\u2022\u2022\u2022 ${t.slice(-4)}` : "\u2022\u2022\u2022\u2022";
@@ -1344,7 +1383,7 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
     if (r.amount) lines.push(`Amount: ${r.amount.text} (${(r.amount.value / 100).toFixed(2)} ${r.amount.currency})`);
     if (r.target) lines.push(`Goes to: ${r.target}`);
     for (const f of r.fields ?? []) lines.push(`  ${f.name}: ${f.value}`);
-    lines.push(`Action: ${JSON.stringify(a)}`);
+    lines.push(`Action: ${JSON.stringify(r.sensitive && a.text ? { ...a, text: mask(a.text) } : a)}`);
     return lines.join("\n");
   }
   function createSafety(opts) {
@@ -1684,6 +1723,8 @@ Next actions:` };
     stopped = false;
     tookOver = false;
     holding = null;
+    /** The task has seen page data (read, extract, ask, a foreign tab): actions that can carry it out ask first. */
+    tainted = false;
     safety;
     goal = "";
     now() {
@@ -1952,35 +1993,45 @@ Next actions:` };
           break;
         }
         case "navigate":
+        case "tab": {
+          const m = await this.moveRisk(a);
+          if ("error" in m) {
+            r = { ok: false, note: m.error };
+            break;
+          }
+          risk = m.risk;
+          this.emit({ type: "action", action: a, risk, step: 0 });
+          let run = a;
+          if (risk.scope !== "read") {
+            const v = await this.safety.check(a, risk, host);
+            if (!v.ok) return this.blocked(a, risk, v.reason, results);
+            run = v.action;
+          }
           d.caption(label, "act");
-          r = await d.navigate(a.url ?? "");
+          r = run.tool === "navigate" ? await d.navigate(run.url ?? "") : await d.tab(run);
+          if (m.taints) this.tainted = true;
           break;
-        case "tab":
-          d.caption(label, "act");
-          r = await d.tab(a);
-          break;
+        }
         default: {
-          risk = await d.classify(a);
+          const seen = await d.classify(a);
+          if (a.tool === "press" && seen.ref !== void 0 && a.ref === void 0) a = { ...a, ref: seen.ref };
+          risk = this.taintRisk(a, seen);
           this.emit({ type: "action", action: a, risk, step: 0 });
           let run = a;
           if (risk.scope !== "read" && risk.scope !== "fill") {
             await d.fly(a);
             const v = await this.safety.check(a, risk, host);
-            if (!v.ok) {
-              results.push(`${a.tool}: not done. ${v.reason}`);
-              d.caption(v.reason, "blocked");
-              void this.o.trail?.add("blocked", { action: a, scope: risk.scope, reason: v.reason });
-              return "failed";
-            }
+            if (!v.ok) return this.blocked(a, risk, v.reason, results);
             run = v.action;
           } else {
             await d.fly(a);
           }
           d.caption(risk.sensitive ? actionLabel({ ...a, text: mask(a.text ?? "") }) : label, "act");
-          r = await d.act(run, risk.scope === "read" || risk.scope === "fill" ? void 0 : risk.fingerprint);
+          r = await d.act(run, risk.scope === "read" || risk.scope === "fill" ? void 0 : seen);
           if (risk.sensitive) r = { ...r, note: r.note.replace(a.text ?? "\0", mask(a.text ?? "")) };
         }
       }
+      if (a.tool === "read" || a.tool === "extract" || a.tool === "ask") this.tainted = true;
       const logged = risk.sensitive ? { ...a, text: mask(a.text ?? "") } : a;
       this.emit({ type: "result", action: a, result: r, step: 0, ms: 0 });
       void this.o.trail?.add("step", { action: logged, scope: risk.scope, ok: r.ok, note: r.note, ...r.data ? { data: r.data.slice(0, 300) } : {} });
@@ -1989,6 +2040,33 @@ ${r.data}` : ""}`);
       if (!r.ok) d.caption(r.note, "fail");
       if (r.navigated || r.stale || a.tool === "navigate" || a.tool === "tab") return "invalidate";
       if (!r.ok) return "failed";
+    }
+    blocked(a, risk, reason, results) {
+      results.push(`${a.tool}: not done. ${reason}`);
+      this.o.driver.caption(reason, "blocked");
+      void this.o.trail?.add("blocked", { action: a, scope: risk.scope, reason });
+      return "failed";
+    }
+    /** navigate and tab. Free until the task is tainted; a tab the task did not start on or open always asks. */
+    async moveRisk(a) {
+      const look = { scope: "read", why: "looks only" };
+      if (a.tool === "tab" && a.op === "close") return { risk: look };
+      if (a.tool === "tab" && a.op === "switch") {
+        if (a.tab === void 0 || !this.o.driver.tabInfo) return { risk: look };
+        const info = await this.o.driver.tabInfo(a.tab);
+        if (!info) return { error: `There is no tab ${a.tab}.` };
+        if (info.owned) return { risk: look };
+        return { risk: { scope: "send", why: "switches to a tab this task did not open, so Foxdive would read it", target: info.url }, taints: true };
+      }
+      if (!this.tainted) return { risk: look };
+      return { risk: { scope: "send", why: "opens a page after reading page data; the address can carry that data out", target: a.url ?? "" } };
+    }
+    /** After the task has read page data, typing and clicks that leave the site ask first. */
+    taintRisk(a, r) {
+      if (!this.tainted || r.scope !== "read" && r.scope !== "fill") return r;
+      if (a.tool === "type") return { ...r, scope: "send", why: "types text after reading page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
+      if (r.leaves) return { ...r, scope: "send", why: "leaves this site after reading page data", target: r.leaves };
+      return r;
     }
   };
   function actionLabel(a) {
@@ -3267,6 +3345,8 @@ ${r.data}` : ""}`);
   var MIC_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9Z"/></svg>`;
   var STATE_TEXT = { idle: "Ready", thinking: "Thinking", acting: "Acting", paused: "Paused", waiting: "Needs you", done: "Done", stopped: "Stopped", error: "Problem" };
   var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
+  var HOST_CSS = ":host{position:absolute!important;top:0!important;left:0!important;width:0!important;height:0!important;overflow:visible!important;z-index:2147483647!important;display:block!important;pointer-events:none!important;opacity:1!important;visibility:visible!important;transform:none!important;translate:none!important;scale:none!important;rotate:none!important;filter:none!important;backdrop-filter:none!important;clip-path:none!important;mask:none!important;mix-blend-mode:normal!important;contain:none!important}";
+  var CARD_ARM_MS = 600;
   var Overlay = class {
     constructor(doc, cb = {}) {
       this.doc = doc;
@@ -3276,7 +3356,13 @@ ${r.data}` : ""}`);
       this.host = doc.createElement(OVERLAY_TAG);
       this.host.setAttribute("style", "position:absolute!important;top:0!important;left:0!important;width:0!important;height:0!important;overflow:visible!important;z-index:2147483647!important;display:block!important;pointer-events:none!important;");
       this.root = this.host.attachShadow({ mode: "closed" });
-      this.root.append(fragment(doc, `<style>${CSS}</style><div class="root">
+      try {
+        const sheet = new doc.defaultView.CSSStyleSheet();
+        sheet.replaceSync(HOST_CSS);
+        this.root.adoptedStyleSheets = [sheet];
+      } catch {
+      }
+      this.root.append(fragment(doc, `<style>${HOST_CSS}${CSS}</style><div class="root">
       <div class="notes" part="notes"></div>
       <div class="ring"></div>
       <div class="buddy">${CURSOR_SVG}</div>
@@ -3599,15 +3685,54 @@ ${r.data}` : ""}`);
       const c = this.openCard("approval", `<h3><span class="badge" data-scope="${scope}">${scope === "danger" ? "careful" : scope}</span><span class="t"></span></h3><pre class="exact"></pre><div class="row"><span class="fine">Only this exact action runs, once.</span><button class="btn no" type="button">Deny</button><button class="btn ok" type="button">Approve</button></div>`);
       c.querySelector(".t").textContent = title;
       c.querySelector(".exact").textContent = text;
+      const opened = performance.now();
+      const guard = new this.doc.defaultView.MutationObserver((records) => {
+        if (this.card !== c || !records.some((r) => r.type === "attributes" || !this.host.isConnected)) return;
+        this.closeCard(false);
+        this.caption("The page changed Foxdive's approval card while it waited for you, so I cancelled it.", "blocked");
+      });
+      guard.observe(this.host, { attributes: true });
+      if (this.host.parentNode) guard.observe(this.host.parentNode, { childList: true });
       return new Promise((resolve2) => {
-        this.cardResolve = (v) => resolve2(v === true);
-        c.querySelector(".ok")?.addEventListener("click", (e) => {
-          if (e.isTrusted || this.allowUntrusted) this.closeCard(true);
+        this.cardResolve = (v) => {
+          guard.disconnect();
+          resolve2(v === true);
+        };
+        const ok = c.querySelector(".ok");
+        ok.addEventListener("click", (e) => {
+          const why = this.unseen(e, ok, opened);
+          if (!why) this.closeCard(true);
+          else if (why !== "untrusted") this.caption(`Approve did not count: ${why}. Look at the card and click again.`, "blocked");
         });
         c.querySelector(".no")?.addEventListener("click", (e) => {
           if (e.isTrusted || this.allowUntrusted) this.closeCard(false);
         });
       });
+    }
+    /**
+     * Why a click on Approve does not count, or "" if it does: it must be a real
+     * click, not in the card's first 600 ms, on a card the user could see (host
+     * in the page, not faded, hidden, filtered or moved) and land on the button
+     * itself, not on something the page put over it.
+     */
+    unseen(e, btn, opened) {
+      if (!e.isTrusted) return this.allowUntrusted ? "" : "untrusted";
+      if (performance.now() - opened < CARD_ARM_MS) return "it came too soon after the card opened";
+      if (!this.host.isConnected) return "the card is not on the page";
+      const look = { opacityProperty: true, visibilityProperty: true };
+      if (this.host.checkVisibility && !this.host.checkVisibility(look) || btn.checkVisibility && !btn.checkVisibility(look)) return "the page hides the card";
+      const win = this.doc.defaultView;
+      for (let n = this.host; n; n = n.parentElement) {
+        const cs = win.getComputedStyle(n);
+        const moved = [cs.transform, cs.translate, cs.scale, cs.rotate, cs.filter, cs.clipPath, cs.maskImage].some((v) => v && v !== "none");
+        if (Number(cs.opacity) < 1 || cs.visibility !== "visible" || cs.mixBlendMode && cs.mixBlendMode !== "normal") return "the page fades or hides the card";
+        if (moved) return "the page moves, clips or filters the card";
+      }
+      if (e.detail > 0) {
+        const hit = this.root.elementFromPoint(e.clientX, e.clientY);
+        if (!hit || !btn.contains(hit)) return "something on the page covers the button";
+      }
+      return "";
     }
     /** Demo pages only (allowUntrusted): answer the open approval card from script. The extension never sets allowUntrusted. */
     answerApproval(yes) {
@@ -4009,7 +4134,7 @@ ${r.data}` : ""}`);
       const address = ADDRESS.test(`${plain} ${links}`);
       add(kind, plain, selector, [kind, ...extra, ...r.names, ...address ? ["address in hidden text"] : []], combine(BASE[kind] ?? 0.1, r.score, address ? 0.2 : 0));
     }
-    function textOf2(el2) {
+    function textOf3(el2) {
       let text = "";
       const links = [];
       const visit = (n) => {
@@ -4182,7 +4307,7 @@ ${r.data}` : ""}`);
         const aria = ctx.aria ?? (el2.getAttribute("aria-hidden") === "true" ? el2 : null);
         const terminal = look.display === "none" ? "display-none" : look.unrendered && !/^(option|optgroup|area|map)$/.test(name) ? "not-rendered" : look.offscreen ? "offscreen" : look.clipped ? "clipped" : null;
         if (terminal) {
-          const [text, links] = textOf2(el2);
+          const [text, links] = textOf3(el2);
           hidden(terminal, text, selectorOf(el2, ctx.prefix), aria ? ["aria-hidden"] : [], links);
           continue;
         }
@@ -4504,10 +4629,14 @@ ${text}
       const r = t.el.getBoundingClientRect();
       return [r.x, r.y, r.width, r.height];
     }
-    async act(a, fp) {
-      if (fp) {
+    /** `bind`: the risk the user approved. Runs only if the element, the amount, the data and the target are still the same. */
+    async act(a, bind) {
+      if (bind?.fingerprint) {
         const t = resolve(this.perceiver, a);
-        if ("error" in t || fingerprint(t.el) !== fp) return { ok: false, note: "The page changed after the approval, so I did not do it.", stale: true };
+        if ("error" in t || fingerprint(t.el) !== bind.fingerprint) return { ok: false, note: "The page changed after the approval, so I did not do it.", stale: true };
+        const now2 = this.classify(a);
+        const same = (k) => JSON.stringify(now2[k] ?? null) === JSON.stringify(bind[k] ?? null);
+        if (!same("amount") || !same("fields") || !same("target") || !same("leaves")) return { ok: false, note: "The amount, the data or the target changed after the approval, so I did not do it.", stale: true };
       }
       if (a.tool === "click" && this.ov) this.ov.ripple();
       return act2(this.doc, this.perceiver, a, { clean: (root) => this.shield.clean(root) });
@@ -4610,7 +4739,7 @@ ${text}
     return {
       observe: async (force) => get().observe(force),
       classify: async (a) => get().classify(a),
-      act: (a, fp) => get().act(a, fp),
+      act: (a, bind) => get().act(a, bind),
       navigate: async (url) => {
         if (!/^https?:\/\//i.test(url) && !url.startsWith("/")) return { ok: false, note: "Only http(s) links can be opened." };
         if (opts.onNavigate) {
@@ -4799,9 +4928,9 @@ ${text}
           await base.fly(a);
           this.pendingAnim = now() - t;
         },
-        act: async (a, fp) => {
+        act: async (a, bind) => {
           const t = now();
-          const r = await base.act(a, fp);
+          const r = await base.act(a, bind);
           step(a.tool, describe2(a), now() - t, this.pendingAnim);
           return r;
         },

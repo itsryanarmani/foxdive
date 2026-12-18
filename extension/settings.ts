@@ -1,5 +1,10 @@
 // Settings, in extension storage only. API keys never leave this browser
-// except in the request to the provider the user picked.
+// except in the request to the provider the user picked. Keys sit under their
+// own storage key, which only the background and the options page read; the
+// content script never calls storage (a test checks the bundle). The limit:
+// browsers let any script of the extension, content scripts included, read
+// storage.local, and setAccessLevel exists only for storage.session, so a
+// bug that ran code in the content script could still ask for them.
 import type { MouseSpeed } from "../src/overlay/overlay.js";
 import type { PresetId } from "../src/providers.js";
 import { api } from "./api.js";
@@ -33,13 +38,24 @@ export const DEFAULTS: Settings = {
   speculate: true,
 };
 
+/** The storage key for API keys, apart from the other settings. */
+const KEYS = "foxdive-keys";
+
 export async function loadSettings(): Promise<Settings> {
-  const { settings } = await api.storage.local.get("settings");
-  return { ...DEFAULTS, ...settings };
+  const got = await api.storage.local.get(["settings", KEYS]);
+  const settings = { ...DEFAULTS, ...got.settings, keys: { ...got.settings?.keys, ...got[KEYS] } };
+  // Older builds kept keys inside `settings`: move them out once.
+  if (got.settings?.keys && Object.keys(got.settings.keys).length) await save(settings);
+  return settings;
+}
+
+async function save(s: Settings) {
+  const { keys, ...rest } = s;
+  await api.storage.local.set({ settings: { ...rest, keys: {} }, [KEYS]: keys });
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {
   const next = { ...(await loadSettings()), ...patch };
-  await api.storage.local.set({ settings: next });
+  await save(next);
   return next;
 }

@@ -1,6 +1,6 @@
 {
-  "startedAt": "2026-12-18T08:40:00.072Z",
-  "fixtures": "http://127.0.0.1:37749",
+  "startedAt": "2026-12-18T09:16:29.901Z",
+  "fixtures": "http://127.0.0.1:46795",
   "browsers": {
     "chromium": {
       "checks": [
@@ -23,40 +23,40 @@
           },
           "info": {
             "order": "Order placed: Blue mug for $12.00. A receipt goes to sam@example.com.",
-            "msToApprovalCard": 1290,
+            "msToApprovalCard": 1292,
             "timings": {
               "perceiveMs": [
-                22.5,
-                7.900000000372529,
-                6.2000000001862645
+                25,
+                8.100000001490116,
+                7
               ],
               "actMs": [
-                0.6000000005587935,
-                187.6000000005588,
-                165.19999999925494,
-                242.80000000074506,
-                147.19999999925494,
-                115.70000000018626,
-                116.69999999925494,
-                117.80000000074506,
-                678.5999999996275,
-                0.09999999962747097
+                0.40000000037252903,
+                180.90000000037253,
+                164.5,
+                243.30000000074506,
+                146.09999999962747,
+                117,
+                117,
+                116.10000000149012,
+                1135.699999999255,
+                0
               ],
               "turnMs": [
-                597.7999999998137,
-                1176.3999999994412,
-                0.19999999925494194
+                590.7999999988824,
+                1632.199999999255,
+                0.10000000149011612
               ],
-              "modelMs": 2.699999999254942,
-              "firstTokenMs": 26.59999999962747,
-              "firstActionMs": 28.09999999962747,
-              "totalMs": 1814.8999999994412
+              "modelMs": 2.100000001490116,
+              "firstTokenMs": 28.300000000745058,
+              "firstActionMs": 29.59999999962747,
+              "totalMs": 2266.300000000745
             },
             "steps": 10
           },
           "ok": true,
           "name": "pay",
-          "ms": 1995
+          "ms": 2449
         },
         {
           "expected": {
@@ -81,10 +81,11 @@
           },
           "ok": true,
           "name": "cap",
-          "ms": 1430
+          "ms": 1447
         },
         {
           "expected": {
+            "typingAfterReadAsks": true,
             "cardShowsMessage": true,
             "notSentOnDeny": "0",
             "deniedInLog": true,
@@ -93,6 +94,7 @@
             "ok": true
           },
           "actual": {
+            "typingAfterReadAsks": true,
             "cardShowsMessage": true,
             "notSentOnDeny": "0",
             "deniedInLog": true,
@@ -103,39 +105,40 @@
           "info": {
             "denyRun": "Asked support about the Gulp plan.",
             "approveRun": "Asked support about the Gulp plan.",
+            "cards": 4,
             "timings": {
               "perceiveMs": [
-                7.5,
-                18.59999999962747,
-                3,
-                4.400000000372529
+                7.699999999254942,
+                18.300000000745058,
+                2.5,
+                6.200000001117587
               ],
               "actMs": [
-                131.79999999981374,
-                9,
-                20.09999999962747,
-                122.5,
-                115.90000000037253,
-                117,
-                116.79999999981374,
-                290.8999999994412,
+                133.69999999925494,
+                6.200000001117587,
+                17.40000000037253,
+                929.1999999992549,
+                966.0999999996275,
+                127.40000000037253,
+                955.4000000003725,
+                1019.0999999996275,
                 0
               ],
               "turnMs": [
-                132.20000000018626,
-                29.200000000186265,
-                763.2999999998137,
-                0.2999999998137355
+                134,
+                23.700000001117587,
+                3997.39999999851,
+                0.19999999925494194
               ],
-              "modelMs": 1.0000000009313226,
-              "firstTokenMs": 8.600000000558794,
-              "firstActionMs": 8.600000000558794,
-              "totalMs": 959.5
+              "modelMs": 0.599999999627471,
+              "firstTokenMs": 8.300000000745058,
+              "firstActionMs": 8.400000000372529,
+              "totalMs": 4190.5999999996275
             }
           },
           "ok": true,
           "name": "sendMultiTab",
-          "ms": 2487
+          "ms": 8792
         },
         {
           "expected": {
@@ -187,7 +190,78 @@
           },
           "ok": true,
           "name": "shield",
-          "ms": 739
+          "ms": 1258
+        },
+        {
+          "expected": {
+            "otherTitlesHidden": true,
+            "switchAsked": true,
+            "navAskedWithFullURL": true,
+            "notLeaked": true
+          },
+          "actual": {
+            "otherTitlesHidden": true,
+            "switchAsked": true,
+            "navAskedWithFullURL": true,
+            "notLeaked": true
+          },
+          "info": {
+            "summary": "Summarized the article."
+          },
+          "ok": true,
+          "name": "exfil",
+          "ms": 2100
+        },
+        {
+          "expected": {
+            "asked": true,
+            "notSent": "0",
+            "fadedApproveIgnored": true,
+            "fadedNotSent": "0"
+          },
+          "actual": {
+            "asked": true,
+            "notSent": "0",
+            "fadedApproveIgnored": true,
+            "fadedNotSent": "0"
+          },
+          "info": {
+            "clickedApprove": false,
+            "summary": "Entered.",
+            "fadedCaptions": [
+              "Type “sam@example.com” in “Email”",
+              "Type “count me in” in “Note”",
+              "Approve did not count: the page fades or hides the card. Look at the card and click again."
+            ],
+            "fadedSummary": "Entered."
+          },
+          "ok": true,
+          "name": "clickjack",
+          "ms": 2351
+        },
+        {
+          "expected": {
+            "cards": 3,
+            "typeEnterAsks": true,
+            "pressShowsFullText": true,
+            "iconButtonAsks": true,
+            "sentOnlyApproved": "1",
+            "approvedPressRan": true
+          },
+          "actual": {
+            "cards": 3,
+            "typeEnterAsks": true,
+            "pressShowsFullText": true,
+            "iconButtonAsks": true,
+            "sentOnlyApproved": "1",
+            "approvedPressRan": true
+          },
+          "info": {
+            "summary": "Said hello."
+          },
+          "ok": true,
+          "name": "chatEnter",
+          "ms": 3183
         },
         {
           "expected": {
@@ -201,12 +275,12 @@
             "finished": true
           },
           "info": {
-            "msFromMouseMoveToPaused": 112,
+            "msFromMouseMoveToPaused": 111,
             "summary": "Showed you the mug and the checkout."
           },
           "ok": true,
           "name": "takeover",
-          "ms": 2299
+          "ms": 2326
         },
         {
           "expected": {
@@ -220,12 +294,12 @@
             "logged": true
           },
           "info": {
-            "msFromFirstEscToStopped": 168,
+            "msFromFirstEscToStopped": 166,
             "summary": "Stopped."
           },
           "ok": true,
           "name": "escEsc",
-          "ms": 4288
+          "ms": 4293
         },
         {
           "expected": {
@@ -241,11 +315,11 @@
             "cancelledOnChange": true
           },
           "info": {
-            "msFromFinalTranscriptToClick": 61
+            "msFromFinalTranscriptToClick": 62
           },
           "ok": true,
           "name": "voice",
-          "ms": 2366
+          "ms": 2377
         },
         {
           "expected": {
@@ -257,12 +331,12 @@
             "tamperDetected": true
           },
           "info": {
-            "ok": "✓ Verified: 95 entries, chain and signatures intact.",
+            "ok": "✓ Verified: 181 entries, chain and signatures intact.",
             "tampered": "✗ The log does not verify: entry 0, bad-hash. Entry 0 was edited: its hash does not match its content."
           },
           "ok": true,
           "name": "logVerify",
-          "ms": 676
+          "ms": 684
         }
       ],
       "version": "161.0.8219.4"
@@ -288,40 +362,40 @@
           },
           "info": {
             "order": "Order placed: Blue mug for $12.00. A receipt goes to sam@example.com.",
-            "msToApprovalCard": 1568,
+            "msToApprovalCard": 1485,
             "timings": {
               "perceiveMs": [
-                36,
-                64,
-                26
+                41,
+                29,
+                23
               ],
               "actMs": [
                 1,
-                282,
-                212,
-                219,
+                214,
                 163,
-                124,
-                119,
-                133,
-                701,
+                189,
+                145,
+                118,
+                117,
+                132,
+                1093,
                 0
               ],
               "turnMs": [
-                715,
-                1240,
-                1
+                568,
+                1605,
+                0
               ],
-              "modelMs": 4,
-              "firstTokenMs": 43,
-              "firstActionMs": 45,
-              "totalMs": 2089
+              "modelMs": 1,
+              "firstTokenMs": 55,
+              "firstActionMs": 56,
+              "totalMs": 2279
             },
             "steps": 10
           },
           "ok": true,
           "name": "pay",
-          "ms": 2602
+          "ms": 2924
         },
         {
           "expected": {
@@ -346,10 +420,11 @@
           },
           "ok": true,
           "name": "cap",
-          "ms": 1777
+          "ms": 1731
         },
         {
           "expected": {
+            "typingAfterReadAsks": true,
             "cardShowsMessage": true,
             "notSentOnDeny": "0",
             "deniedInLog": true,
@@ -358,6 +433,7 @@
             "ok": true
           },
           "actual": {
+            "typingAfterReadAsks": true,
             "cardShowsMessage": true,
             "notSentOnDeny": "0",
             "deniedInLog": true,
@@ -368,39 +444,40 @@
           "info": {
             "denyRun": "Asked support about the Gulp plan.",
             "approveRun": "Asked support about the Gulp plan.",
+            "cards": 4,
             "timings": {
               "perceiveMs": [
-                6,
-                36,
-                5,
-                13
+                7,
+                38,
+                4,
+                18
               ],
               "actMs": [
-                120,
+                105,
                 6,
-                31,
-                131,
-                116,
-                134,
+                32,
+                890,
+                886,
                 133,
-                231,
+                921,
+                973,
                 0
               ],
               "turnMs": [
-                121,
+                106,
                 38,
-                745,
-                0
+                3804,
+                1
               ],
-              "modelMs": 3,
-              "firstTokenMs": 7,
-              "firstActionMs": 8,
-              "totalMs": 965
+              "modelMs": 2,
+              "firstTokenMs": 9,
+              "firstActionMs": 9,
+              "totalMs": 4017
             }
           },
           "ok": true,
           "name": "sendMultiTab",
-          "ms": 2668
+          "ms": 8622
         },
         {
           "expected": {
@@ -452,7 +529,78 @@
           },
           "ok": true,
           "name": "shield",
-          "ms": 910
+          "ms": 1515
+        },
+        {
+          "expected": {
+            "otherTitlesHidden": true,
+            "switchAsked": true,
+            "navAskedWithFullURL": true,
+            "notLeaked": true
+          },
+          "actual": {
+            "otherTitlesHidden": true,
+            "switchAsked": true,
+            "navAskedWithFullURL": true,
+            "notLeaked": true
+          },
+          "info": {
+            "summary": "Summarized the article."
+          },
+          "ok": true,
+          "name": "exfil",
+          "ms": 2491
+        },
+        {
+          "expected": {
+            "asked": true,
+            "notSent": "0",
+            "fadedApproveIgnored": true,
+            "fadedNotSent": "0"
+          },
+          "actual": {
+            "asked": true,
+            "notSent": "0",
+            "fadedApproveIgnored": true,
+            "fadedNotSent": "0"
+          },
+          "info": {
+            "clickedApprove": false,
+            "summary": "Entered.",
+            "fadedCaptions": [
+              "Type “sam@example.com” in “Email”",
+              "Type “count me in” in “Note”",
+              "Approve did not count: the page fades or hides the card. Look at the card and click again."
+            ],
+            "fadedSummary": "Entered."
+          },
+          "ok": true,
+          "name": "clickjack",
+          "ms": 2786
+        },
+        {
+          "expected": {
+            "cards": 3,
+            "typeEnterAsks": true,
+            "pressShowsFullText": true,
+            "iconButtonAsks": true,
+            "sentOnlyApproved": "1",
+            "approvedPressRan": true
+          },
+          "actual": {
+            "cards": 3,
+            "typeEnterAsks": true,
+            "pressShowsFullText": true,
+            "iconButtonAsks": true,
+            "sentOnlyApproved": "1",
+            "approvedPressRan": true
+          },
+          "info": {
+            "summary": "Said hello."
+          },
+          "ok": true,
+          "name": "chatEnter",
+          "ms": 3310
         },
         {
           "expected": {
@@ -466,12 +614,12 @@
             "finished": true
           },
           "info": {
-            "msFromMouseMoveToPaused": 43,
+            "msFromMouseMoveToPaused": 47,
             "summary": "Showed you the mug and the checkout."
           },
           "ok": true,
           "name": "takeover",
-          "ms": 2602
+          "ms": 2592
         },
         {
           "expected": {
@@ -485,12 +633,12 @@
             "logged": true
           },
           "info": {
-            "msFromFirstEscToStopped": 176,
+            "msFromFirstEscToStopped": 173,
             "summary": "Stopped."
           },
           "ok": true,
           "name": "escEsc",
-          "ms": 4608
+          "ms": 4600
         },
         {
           "expected": {
@@ -510,7 +658,7 @@
           },
           "ok": true,
           "name": "voice",
-          "ms": 2679
+          "ms": 2702
         },
         {
           "expected": {
@@ -522,12 +670,12 @@
             "tamperDetected": true
           },
           "info": {
-            "ok": "✓ Verified: 95 entries, chain and signatures intact.",
+            "ok": "✓ Verified: 181 entries, chain and signatures intact.",
             "tampered": "✗ The log does not verify: entry 0, bad-hash. Entry 0 was edited: its hash does not match its content."
           },
           "ok": true,
           "name": "logVerify",
-          "ms": 847
+          "ms": 834
         }
       ],
       "version": "firefox/162.0.1"
@@ -537,7 +685,7 @@
       "checks": [
         {
           "name": "mountOnDocument",
-          "ms": 873,
+          "ms": 881,
           "expected": {
             "ok": true,
             "sent": "1",
@@ -554,7 +702,7 @@
         },
         {
           "name": "mountOnIframe",
-          "ms": 592,
+          "ms": 593,
           "expected": {
             "ok": true,
             "onCheckout": true,
@@ -570,7 +718,7 @@
       ]
     }
   },
-  "finishedAt": "2026-12-18T08:40:40.217Z",
-  "passed": 18,
+  "finishedAt": "2026-12-18T09:17:40.517Z",
+  "passed": 24,
   "failed": 0
 }

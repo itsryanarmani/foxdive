@@ -3,7 +3,8 @@
 // a floating command bar with a waveform and live step captions, approval
 // and question cards, and page annotations. Everything is in a closed shadow
 // root. Approve and Deny only count real (trusted) clicks, so a page script
-// cannot approve for you.
+// cannot approve for you; and Approve only counts when the card is really on
+// screen under the click, so a page cannot hide it and trick you into it.
 import { OVERLAY_TAG } from "../snapshot.js";
 import type { AgentState, El } from "../types.js";
 import { CSS, FOX_SVG, fragment } from "./styles.js";
@@ -24,6 +25,15 @@ const MIC_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3
 const STATE_TEXT: Record<AgentState, string> = { idle: "Ready", thinking: "Thinking", acting: "Acting", paused: "Paused", waiting: "Needs you", done: "Done", stopped: "Stopped", error: "Problem" };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * The host's look, set from inside the shadow root. Important rules here beat
+ * the page's own, even its inline !important ones, so a page cannot fade,
+ * hide, move or filter the overlay (CSS cascade: inner context wins).
+ */
+const HOST_CSS = ":host{position:absolute!important;top:0!important;left:0!important;width:0!important;height:0!important;overflow:visible!important;z-index:2147483647!important;display:block!important;pointer-events:none!important;opacity:1!important;visibility:visible!important;transform:none!important;translate:none!important;scale:none!important;rotate:none!important;filter:none!important;backdrop-filter:none!important;clip-path:none!important;mask:none!important;mix-blend-mode:normal!important;contain:none!important}";
+/** Clicks on Approve this soon after the card opens do not count (a click meant for the page under it). */
+const CARD_ARM_MS = 600;
 
 export class Overlay {
   readonly host: HTMLElement;
@@ -50,7 +60,12 @@ export class Overlay {
     this.host = doc.createElement(OVERLAY_TAG);
     this.host.setAttribute("style", "position:absolute!important;top:0!important;left:0!important;width:0!important;height:0!important;overflow:visible!important;z-index:2147483647!important;display:block!important;pointer-events:none!important;");
     this.root = this.host.attachShadow({ mode: "closed" });
-    this.root.append(fragment(doc, `<style>${CSS}</style><div class="root">
+    try {
+      const sheet = new (doc.defaultView as typeof globalThis).CSSStyleSheet();
+      sheet.replaceSync(HOST_CSS);
+      this.root.adoptedStyleSheets = [sheet];
+    } catch { /* the <style> below has the same rules */ }
+    this.root.append(fragment(doc, `<style>${HOST_CSS}${CSS}</style><div class="root">
       <div class="notes" part="notes"></div>
       <div class="ring"></div>
       <div class="buddy">${CURSOR_SVG}</div>
@@ -340,11 +355,52 @@ export class Overlay {
     const c = this.openCard("approval", `<h3><span class="badge" data-scope="${scope}">${scope === "danger" ? "careful" : scope}</span><span class="t"></span></h3><pre class="exact"></pre><div class="row"><span class="fine">Only this exact action runs, once.</span><button class="btn no" type="button">Deny</button><button class="btn ok" type="button">Approve</button></div>`);
     (c.querySelector(".t") as HTMLElement).textContent = title;
     (c.querySelector(".exact") as HTMLElement).textContent = text;
+    const opened = performance.now();
+    // The page changed the overlay host (style, class) or removed it while the card waits: cancel, it may be hiding the card.
+    const guard = new (this.doc.defaultView as typeof globalThis).MutationObserver((records) => {
+      if (this.card !== c || !records.some((r) => r.type === "attributes" || !this.host.isConnected)) return;
+      this.closeCard(false);
+      this.caption("The page changed Foxdive's approval card while it waited for you, so I cancelled it.", "blocked");
+    });
+    guard.observe(this.host, { attributes: true });
+    if (this.host.parentNode) guard.observe(this.host.parentNode, { childList: true });
     return new Promise((resolve) => {
-      this.cardResolve = (v) => resolve(v === true);
-      c.querySelector(".ok")?.addEventListener("click", (e) => { if ((e as MouseEvent).isTrusted || this.allowUntrusted) this.closeCard(true); });
+      this.cardResolve = (v) => { guard.disconnect(); resolve(v === true); };
+      const ok = c.querySelector(".ok") as HTMLElement;
+      ok.addEventListener("click", (e) => {
+        const why = this.unseen(e as MouseEvent, ok, opened);
+        if (!why) this.closeCard(true);
+        else if (why !== "untrusted") this.caption(`Approve did not count: ${why}. Look at the card and click again.`, "blocked");
+      });
       c.querySelector(".no")?.addEventListener("click", (e) => { if ((e as MouseEvent).isTrusted || this.allowUntrusted) this.closeCard(false); });
     });
+  }
+
+  /**
+   * Why a click on Approve does not count, or "" if it does: it must be a real
+   * click, not in the card's first 600 ms, on a card the user could see (host
+   * in the page, not faded, hidden, filtered or moved) and land on the button
+   * itself, not on something the page put over it.
+   */
+  private unseen(e: MouseEvent, btn: Element, opened: number): string {
+    if (!e.isTrusted) return this.allowUntrusted ? "" : "untrusted";
+    if (performance.now() - opened < CARD_ARM_MS) return "it came too soon after the card opened";
+    if (!this.host.isConnected) return "the card is not on the page";
+    const look = { opacityProperty: true, visibilityProperty: true };
+    if ((this.host.checkVisibility && !this.host.checkVisibility(look)) || (btn.checkVisibility && !btn.checkVisibility(look))) return "the page hides the card";
+    const win = this.doc.defaultView as Window;
+    for (let n: Element | null = this.host; n; n = n.parentElement) {
+      const cs = win.getComputedStyle(n);
+      const moved = [cs.transform, cs.translate, cs.scale, cs.rotate, cs.filter, cs.clipPath, cs.maskImage].some((v) => v && v !== "none");
+      if (Number(cs.opacity) < 1 || cs.visibility !== "visible" || (cs.mixBlendMode && cs.mixBlendMode !== "normal")) return "the page fades or hides the card";
+      if (moved) return "the page moves, clips or filters the card";
+    }
+    // Keyboard activation (detail 0) has no point to test.
+    if (e.detail > 0) {
+      const hit = this.root.elementFromPoint(e.clientX, e.clientY);
+      if (!hit || !btn.contains(hit)) return "something on the page covers the button";
+    }
+    return "";
   }
 
   /** Demo pages only (allowUntrusted): answer the open approval card from script. The extension never sets allowUntrusted. */

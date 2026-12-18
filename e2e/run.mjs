@@ -13,7 +13,7 @@ const headless = !process.argv.includes("--headed");
 const shots = "artifacts/shots";
 mkdirSync(shots, { recursive: true });
 
-const ORDER = ["pay", "cap", "sendMultiTab", "shield", "takeover", "escEsc", "voice", "logVerify"];
+const ORDER = ["pay", "cap", "sendMultiTab", "shield", "exfil", "clickjack", "chatEnter", "takeover", "escEsc", "voice", "logVerify"];
 const FIREFOX = ORDER;
 const server = await startFixtures();
 const record = { startedAt: new Date().toISOString(), fixtures: server.url, browsers: {} };

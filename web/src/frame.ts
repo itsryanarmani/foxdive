@@ -145,9 +145,9 @@ export class FrameTab {
         await base.fly(a);
         this.pendingAnim = now() - t;
       },
-      act: async (a, fp) => {
+      act: async (a, bind) => {
         const t = now();
-        const r = await base.act(a, fp);
+        const r = await base.act(a, bind);
         step(a.tool, describe(a), now() - t, this.pendingAnim);
         return r;
       },

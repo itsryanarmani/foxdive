@@ -210,7 +210,14 @@ export async function act(doc: Document, p: Perceiver, a: Action, opts: ActOptio
       return { ok: true, note: `Extracted ${text.length} characters.`, data: text };
     }
     case "press": {
-      const target = (doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : doc.body) as Element;
+      let target = (doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : doc.body) as Element;
+      // A ref (bound at approval time): press on that element, not on whatever has focus now (the Approve button).
+      if (a.ref !== undefined) {
+        const t = resolve(p, a);
+        if ("error" in t) return { ok: false, note: t.error, stale: t.stale };
+        target = t.el;
+        (target as HTMLElement).focus?.({ preventScroll: true });
+      }
       const name = a.key ?? "Enter";
       const { go, k } = key(target, name);
       // Synthetic keys have no default action. Do the common ones by hand.

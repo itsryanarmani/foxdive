@@ -6,7 +6,7 @@ export { documentDriver, mountFoxdive, type Mounted, type MountOptions } from ".
 export { Overlay, type MouseSpeed } from "./overlay/overlay.js";
 export { PageRuntime, type PageOptions } from "./page.js";
 export { firstMessages, nextUserMessage, SYSTEM } from "./prompt.js";
-export { createProvider, PRESETS, ProviderError, textProvider, type Preset, type PresetId, type ProviderConfig } from "./providers.js";
+export { createProvider, isLocalURL, PRESETS, ProviderError, textProvider, type Preset, type PresetId, type ProviderConfig } from "./providers.js";
 export { classify, createSafety, describeApproval, parseMoney, type Approval, type Safety } from "./safety.js";
 export { parseScript, scriptedProvider, type ScriptTurn, type ScriptedProvider } from "./scripted.js";
 export { createShield, type Shield, type ShieldSummary } from "./shield.js";

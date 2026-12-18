@@ -142,7 +142,8 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
     await page.click("#chip-form");
     await park(page);
     await until(async () => (await ui(page)).card?.kind === "approval");
-    await sleep(150);
+    // Approve ignores clicks in the card's first 600 ms (clickjacking), so wait as a reader would.
+    await sleep(700);
     await clickOverlay(page, "approve");
     await park(page);
     const r = await result(page);

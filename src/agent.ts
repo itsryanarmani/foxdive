@@ -1,7 +1,10 @@
 // The agent loop. Perceive (numbered DOM snapshot) → stream the planner reply
 // → run each action the moment its JSON closes → re-perceive as a diff →
-// next turn. Sends, payments and deletes pass through foxgate first. The user
-// can take over (pause), resume, or stop (Esc Esc) at any time.
+// next turn. Sends, payments and deletes pass through foxgate first. Once the
+// task has read page data (read, extract, ask, or a tab it did not open), it is
+// tainted: navigating, opening tabs, typing and clicks that leave the site ask
+// first too, so page text cannot carry data out. The user can take over
+// (pause), resume, or stop (Esc Esc) at any time.
 import { createSafety, mask, type Approval, type Safety } from "./safety.js";
 import { ActionStream, pointTags, stripTags, type Parsed } from "./stream.js";
 import { firstMessages, nextUserMessage } from "./prompt.js";
@@ -14,10 +17,12 @@ import type { Action, ActionResult, AgentEvent, AgentState, ChatMessage, El, Obs
 export interface Driver {
   observe(force?: boolean): Promise<{ obs: Observation; shield?: ShieldSummary | null; host: string; tabs?: string }>;
   classify(a: Action): Promise<Risk>;
-  /** A page action. `fingerprint`: run only if the element still matches. */
-  act(a: Action, fingerprint?: string): Promise<ActionResult>;
+  /** A page action. `bind`: the risk the user approved; the page classifies again and runs only if the element, amount, fields and target still match. */
+  act(a: Action, bind?: Risk): Promise<ActionResult>;
   navigate(url: string): Promise<ActionResult>;
   tab(a: Action): Promise<ActionResult>;
+  /** Tabs (extension only): whether the task started on or opened this tab, and its URL. Null when there is no such tab. */
+  tabInfo?(id: number): Promise<{ owned: boolean; url: string } | null>;
   /** Overlay. */
   fly(a: Action): Promise<void>;
   point(target: { ref?: number; x?: number; y?: number; name?: string } | null, label: string): Promise<El["box"] | null>;
@@ -79,6 +84,8 @@ export class Agent {
   private stopped = false;
   private tookOver = false;
   private holding: { promise: Promise<void>; release: () => void } | null = null;
+  /** The task has seen page data (read, extract, ask, a foreign tab): actions that can carry it out ask first. */
+  private tainted = false;
   readonly safety: Safety;
   goal = "";
 
@@ -371,35 +378,44 @@ export class Agent {
         break;
       }
       case "navigate":
+      case "tab": {
+        const m = await this.moveRisk(a);
+        if ("error" in m) { r = { ok: false, note: m.error }; break; }
+        risk = m.risk;
+        this.emit({ type: "action", action: a, risk, step: 0 });
+        let run = a;
+        if (risk.scope !== "read") {
+          const v = await this.safety.check(a, risk, host);
+          if (!v.ok) return this.blocked(a, risk, v.reason, results);
+          run = v.action;
+        }
         d.caption(label, "act");
-        r = await d.navigate(a.url ?? "");
+        r = run.tool === "navigate" ? await d.navigate(run.url ?? "") : await d.tab(run);
+        if (m.taints) this.tainted = true;
         break;
-      case "tab":
-        d.caption(label, "act");
-        r = await d.tab(a);
-        break;
+      }
       default: {
-        risk = await d.classify(a);
+        const seen = await d.classify(a);
+        // press: bind the key to the element that had focus, so it still lands there after the approval click.
+        if (a.tool === "press" && seen.ref !== undefined && a.ref === undefined) a = { ...a, ref: seen.ref };
+        risk = this.taintRisk(a, seen);
         this.emit({ type: "action", action: a, risk, step: 0 });
         let run = a;
         if (risk.scope !== "read" && risk.scope !== "fill") {
           await d.fly(a);
           const v = await this.safety.check(a, risk, host);
-          if (!v.ok) {
-            results.push(`${a.tool}: not done. ${v.reason}`);
-            d.caption(v.reason, "blocked");
-            void this.o.trail?.add("blocked", { action: a, scope: risk.scope, reason: v.reason });
-            return "failed";
-          }
+          if (!v.ok) return this.blocked(a, risk, v.reason, results);
           run = v.action;
         } else {
           await d.fly(a);
         }
         d.caption(risk.sensitive ? actionLabel({ ...a, text: mask(a.text ?? "") }) : label, "act");
-        r = await d.act(run, risk.scope === "read" || risk.scope === "fill" ? undefined : risk.fingerprint);
+        r = await d.act(run, risk.scope === "read" || risk.scope === "fill" ? undefined : seen);
         if (risk.sensitive) r = { ...r, note: r.note.replace(a.text ?? "\u0000", mask(a.text ?? "")) };
       }
     }
+    // Page data is now in the model's context: from here on, ways to carry it out ask first.
+    if (a.tool === "read" || a.tool === "extract" || a.tool === "ask") this.tainted = true;
     const logged = risk.sensitive ? { ...a, text: mask(a.text ?? "") } : a;
     this.emit({ type: "result", action: a, result: r, step: 0, ms: 0 });
     void this.o.trail?.add("step", { action: logged, scope: risk.scope, ok: r.ok, note: r.note, ...(r.data ? { data: r.data.slice(0, 300) } : {}) });
@@ -407,6 +423,36 @@ export class Agent {
     if (!r.ok) d.caption(r.note, "fail");
     if (r.navigated || r.stale || a.tool === "navigate" || a.tool === "tab") return "invalidate";
     if (!r.ok) return "failed";
+  }
+
+  private blocked(a: Action, risk: Risk, reason: string, results: string[]): "failed" {
+    results.push(`${a.tool}: not done. ${reason}`);
+    this.o.driver.caption(reason, "blocked");
+    void this.o.trail?.add("blocked", { action: a, scope: risk.scope, reason });
+    return "failed";
+  }
+
+  /** navigate and tab. Free until the task is tainted; a tab the task did not start on or open always asks. */
+  private async moveRisk(a: Action): Promise<{ risk: Risk; taints?: boolean } | { error: string }> {
+    const look: Risk = { scope: "read", why: "looks only" };
+    if (a.tool === "tab" && a.op === "close") return { risk: look };
+    if (a.tool === "tab" && a.op === "switch") {
+      if (a.tab === undefined || !this.o.driver.tabInfo) return { risk: look };
+      const info = await this.o.driver.tabInfo(a.tab);
+      if (!info) return { error: `There is no tab ${a.tab}.` };
+      if (info.owned) return { risk: look };
+      return { risk: { scope: "send", why: "switches to a tab this task did not open, so Foxdive would read it", target: info.url }, taints: true };
+    }
+    if (!this.tainted) return { risk: look };
+    return { risk: { scope: "send", why: "opens a page after reading page data; the address can carry that data out", target: a.url ?? "" } };
+  }
+
+  /** After the task has read page data, typing and clicks that leave the site ask first. */
+  private taintRisk(a: Action, r: Risk): Risk {
+    if (!this.tainted || (r.scope !== "read" && r.scope !== "fill")) return r;
+    if (a.tool === "type") return { ...r, scope: "send", why: "types text after reading page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
+    if (r.leaves) return { ...r, scope: "send", why: "leaves this site after reading page data", target: r.leaves };
+    return r;
   }
 }
 

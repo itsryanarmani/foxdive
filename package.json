@@ -63,7 +63,7 @@
     "bench": "npm run build && node cli/bench.mjs",
     "icons": "node scripts/icons.mjs",
     "source-archive": "node scripts/source-archive.mjs",
-    "ci:local": "npm run lint && npm run typecheck && npm test && npm run build && npm run build:ext && npm run lint:ext && npm run e2e && npm run e2e:web",
+    "ci:local": "npm run lint && npm run typecheck && npm run build && npm test && npm run build:ext && npm run lint:ext && npm run e2e && npm run e2e:web",
     "prepublishOnly": "npm run build",
     "build:web": "node web/build.mjs",
     "e2e:web": "node web/build.mjs && node web/e2e.mjs",

@@ -100,6 +100,10 @@ export interface Risk {
   sensitive?: boolean;
   /** Identifies the element so the approved action runs on that element only. */
   fingerprint?: string;
+  /** press: the focused element when classified, so the approved key goes to it. */
+  ref?: number;
+  /** The full URL a click goes to, when it leaves the page's origin. */
+  leaves?: string;
 }
 
 export interface ChatMessage {

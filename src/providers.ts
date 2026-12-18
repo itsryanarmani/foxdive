@@ -88,6 +88,8 @@ function openai(p: Preset, c: ProviderConfig): Provider {
         method: "POST",
         signal,
         credentials: "omit",
+        // A redirect would carry the key header to another host.
+        redirect: "error",
         headers: { "content-type": "application/json", ...(c.apiKey ? { authorization: `Bearer ${c.apiKey}` } : {}) },
         body: JSON.stringify({ model: model || undefined, messages, stream: true, max_tokens: 1024, ...p.body }),
       });
@@ -119,6 +121,7 @@ function anthropic(p: Preset, c: ProviderConfig): Provider {
         method: "POST",
         signal,
         credentials: "omit",
+        redirect: "error",
         headers: {
           "content-type": "application/json",
           "x-api-key": c.apiKey ?? "",
@@ -157,6 +160,7 @@ function ollama(p: Preset, c: ProviderConfig): Provider {
         method: "POST",
         signal,
         credentials: "omit",
+        redirect: "error",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ model: c.model || p.model, messages, stream: true, think: false, options: { temperature: 0, num_predict: 1024 } }),
       });
@@ -172,6 +176,13 @@ function ollama(p: Preset, c: ProviderConfig): Provider {
       }
     },
   };
+}
+
+/** True for a base URL on this computer (loopback). Anything else sends page text off the device. */
+export function isLocalURL(url: string): boolean {
+  let host: string;
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return false; }
+  return host === "localhost" || host === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(host);
 }
 
 /** Makes a provider from settings. `browser` and `scripted` are built by the caller. */

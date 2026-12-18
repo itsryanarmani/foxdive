@@ -13,7 +13,7 @@ export function documentDriver(get: () => PageRuntime, opts: { onNavigate?: (url
   return {
     observe: async (force) => get().observe(force),
     classify: async (a) => get().classify(a),
-    act: (a, fp) => get().act(a, fp),
+    act: (a, bind) => get().act(a, bind),
     navigate: async (url) => {
       if (!/^https?:\/\//i.test(url) && !url.startsWith("/")) return { ok: false, note: "Only http(s) links can be opened." };
       if (opts.onNavigate) {

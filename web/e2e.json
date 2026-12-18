@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-18T08:41:07.702Z",
+  "date": "2026-12-18T09:18:10.515Z",
   "browser": "chromium 161.0.8219.4",
   "url": "file://…/web/app/index.html",
   "pass": 15,
@@ -7,7 +7,7 @@
   "results": [
     {
       "name": "goal1 tickets (chip, real click)",
-      "ms": 1642,
+      "ms": 1661,
       "expected": {
         "ok": true,
         "cart": "2"
@@ -24,7 +24,7 @@
     },
     {
       "name": "speed HUD (instant, measured in the page)",
-      "ms": 910,
+      "ms": 899,
       "expected": {
         "ok": true,
         "tilesFilled": true,
@@ -37,33 +37,33 @@
       },
       "info": {
         "tiles": [
-          "53",
-          "25.1",
-          "12",
-          "1.8"
+          "54",
+          "24.6",
+          "13",
+          "2.2"
         ],
         "steps": 5,
         "msPerStep": [
-          8.9,
-          53.2,
-          19.8,
-          53.2,
-          54.6
+          10.1,
+          53.5,
+          20.1,
+          53.7,
+          55.2
         ],
-        "stepsPerSecond": 25.1,
-        "firstActionMs": 12,
-        "totalMs": 199,
+        "stepsPerSecond": 24.6,
+        "firstActionMs": 13,
+        "totalMs": 203,
         "looksMs": [
-          8.9,
-          1.8,
-          1.6
+          10.1,
+          2.2,
+          2.2
         ]
       },
       "ok": true
     },
     {
       "name": "goal2 form → send approval → Deny",
-      "ms": 2132,
+      "ms": 2148,
       "expected": {
         "cardIsSend": true,
         "cardShowsData": true,
@@ -90,7 +90,7 @@
     },
     {
       "name": "goal2 form → send approval → Approve",
-      "ms": 1714,
+      "ms": 2281,
       "expected": {
         "ok": true,
         "sent": "1",
@@ -108,7 +108,7 @@
     },
     {
       "name": "goal3 unread mail, injection shield",
-      "ms": 925,
+      "ms": 931,
       "expected": {
         "ok": true,
         "hiddenTrapsInPrompt": [],
@@ -130,7 +130,7 @@
     },
     {
       "name": "goal4 password, point-only with annotations",
-      "ms": 1741,
+      "ms": 1700,
       "expected": {
         "ok": true,
         "tools": [
@@ -152,7 +152,7 @@
     },
     {
       "name": "voice: sample transcript, acts before the sentence ends",
-      "ms": 5473,
+      "ms": 6568,
       "expected": {
         "pointedWhileListening": true,
         "sentenceNotFinished": true,
@@ -183,7 +183,7 @@
     },
     {
       "name": "takeover: real mouse move pauses, Resume finishes",
-      "ms": 4254,
+      "ms": 4941,
       "expected": {
         "paused": true,
         "ok": true,
@@ -197,14 +197,14 @@
         "logged": true
       },
       "info": {
-        "pauseMs": 82,
+        "pauseMs": 74,
         "card": "pausedYou have controlYou moved the mouse. Foxdive waits. Resume when you are done.Esc Esc stops the task.StopResume"
       },
       "ok": true
     },
     {
       "name": "Esc Esc stops",
-      "ms": 924,
+      "ms": 973,
       "expected": {
         "oneEscOnlyPauses": "paused",
         "stopped": true,
@@ -218,7 +218,7 @@
         "cartUnchanged": true
       },
       "info": {
-        "stopMs": 170,
+        "stopMs": 168,
         "kinds": [
           "finish",
           "user.goal",
@@ -230,7 +230,7 @@
     },
     {
       "name": "Activity: log verifies, tamper breaks it, undo restores",
-      "ms": 689,
+      "ms": 679,
       "expected": {
         "verifiedFirst": true,
         "tamperDetected": true,
@@ -244,15 +244,15 @@
         "restored": true
       },
       "info": {
-        "first": "✓ Verified: 86 entries, chain and signatures intact.",
-        "tampered": "✗ The log does not verify: entry 32, bad-hash. Entry 32 was edited: its hash does not match its content.",
-        "restored": "✓ Verified: 86 entries, chain and signatures intact."
+        "first": "✓ Verified: 91 entries, chain and signatures intact.",
+        "tampered": "✗ The log does not verify: entry 40, bad-hash. Entry 40 was edited: its hash does not match its content.",
+        "restored": "✓ Verified: 91 entries, chain and signatures intact."
       },
       "ok": true
     },
     {
       "name": "Settings: presets, only Scripted runs",
-      "ms": 402,
+      "ms": 403,
       "expected": {
         "hasAll": true,
         "onlyScriptedEnabled": true,
@@ -279,7 +279,7 @@
     },
     {
       "name": "layout at 1440×900",
-      "ms": 529,
+      "ms": 562,
       "expected": {
         "ok": true,
         "overflowX": false,
@@ -296,7 +296,7 @@
     },
     {
       "name": "phone 390×844: bottom sheet, goal runs, approval fits",
-      "ms": 4464,
+      "ms": 4531,
       "expected": {
         "overflowX": false,
         "sheetCollapsed": true,
@@ -322,7 +322,7 @@
     },
     {
       "name": "FOTW wrapper: 4 tabs, demo in the Prototype tab, steps JSON",
-      "ms": 563,
+      "ms": 601,
       "expected": {
         "tabs": [
           "Prototype",

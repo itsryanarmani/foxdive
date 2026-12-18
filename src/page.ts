@@ -138,10 +138,14 @@ export class PageRuntime {
     return [r.x, r.y, r.width, r.height];
   }
 
-  async act(a: Action, fp?: string): Promise<ActionResult> {
-    if (fp) {
+  /** `bind`: the risk the user approved. Runs only if the element, the amount, the data and the target are still the same. */
+  async act(a: Action, bind?: Risk): Promise<ActionResult> {
+    if (bind?.fingerprint) {
       const t = resolve(this.perceiver, a);
-      if ("error" in t || fingerprint(t.el) !== fp) return { ok: false, note: "The page changed after the approval, so I did not do it.", stale: true };
+      if ("error" in t || fingerprint(t.el) !== bind.fingerprint) return { ok: false, note: "The page changed after the approval, so I did not do it.", stale: true };
+      const now = this.classify(a);
+      const same = (k: "amount" | "fields" | "target" | "leaves") => JSON.stringify(now[k] ?? null) === JSON.stringify(bind[k] ?? null);
+      if (!same("amount") || !same("fields") || !same("target") || !same("leaves")) return { ok: false, note: "The amount, the data or the target changed after the approval, so I did not do it.", stale: true };
     }
     if (a.tool === "click" && this.ov) this.ov.ripple();
     return act(this.doc, this.perceiver, a, { clean: (root) => this.shield.clean(root) });

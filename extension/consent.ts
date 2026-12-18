@@ -4,14 +4,11 @@
 // sends page text to the provider the user picked, so the manifest also
 // declares optional: ["websiteContent"], and Foxdive asks Firefox for it when
 // the user picks a cloud preset. Chrome has no such permission.
-import type { PresetId } from "../src/providers.js";
+// A local preset with a base URL that is not loopback counts as cloud too.
 import { api, isFirefox } from "./api.js";
 
-const CLOUD: ReadonlySet<PresetId> = new Set<PresetId>(["cerebras", "groq", "claude", "gemini"]);
+export { sendsOffDevice } from "./cloud.js";
 const WEBSITE_CONTENT = { data_collection: ["websiteContent"] };
-
-/** True when the preset sends page text off this computer. */
-export const isCloud = (id: PresetId) => CLOUD.has(id);
 
 /**
  * Asks Firefox to allow sending website content. Call it straight from the

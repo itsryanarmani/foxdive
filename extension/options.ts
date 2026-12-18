@@ -2,7 +2,7 @@
 // Activity panel that shows and verifies the foxtrail log.
 import { createProvider, PRESETS, type PresetId } from "../src/providers.js";
 import { describeEntry } from "../src/trail.js";
-import { isCloud, requestWebsiteContent } from "./consent.js";
+import { requestWebsiteContent, sendsOffDevice } from "./consent.js";
 import { api } from "./api.js";
 import { DEFAULTS, loadSettings, saveSettings, type Settings } from "./settings.js";
 
@@ -40,7 +40,7 @@ function renderPresets() {
         const prev = s.preset;
         // Firefox: a cloud preset sends page text to the provider, so ask for the
         // websiteContent data-collection permission. The request must start in this handler.
-        const allowed = isCloud(p.id) ? requestWebsiteContent() : Promise.resolve(true);
+        const allowed = sendsOffDevice(p.id, s.baseURLs[p.id]) ? requestWebsiteContent() : Promise.resolve(true);
         void allowed.then(async (ok) => {
           if (!ok) {
             const back = box.querySelector<HTMLInputElement>(`input[value="${prev}"]`);
@@ -74,7 +74,19 @@ function bind() {
   const id = () => s.preset as PresetId;
   $("key").addEventListener("change", async (e) => { s = await saveSettings({ keys: { ...s.keys, [id()]: (e.target as HTMLInputElement).value.trim() } }); });
   $("modelName").addEventListener("change", async (e) => { s = await saveSettings({ models: { ...s.models, [id()]: (e.target as HTMLInputElement).value.trim() } }); });
-  $("baseURL").addEventListener("change", async (e) => { s = await saveSettings({ baseURLs: { ...s.baseURLs, [id()]: (e.target as HTMLInputElement).value.trim() } }); });
+  $("baseURL").addEventListener("change", (e) => {
+    const url = (e.target as HTMLInputElement).value.trim();
+    // A base URL off this computer sends page text there: ask Firefox first (before any await), as for a cloud preset.
+    const allowed = sendsOffDevice(id(), url) ? requestWebsiteContent() : Promise.resolve(true);
+    void allowed.then(async (ok) => {
+      if (!ok) {
+        (e.target as HTMLInputElement).value = s.baseURLs[id()] ?? PRESETS.find((x) => x.id === id())!.baseURL;
+        $("testOut").textContent = "Firefox did not allow sending page content off this computer, so Foxdive keeps the local address.";
+        return;
+      }
+      s = await saveSettings({ baseURLs: { ...s.baseURLs, [id()]: url } });
+    });
+  });
   $("script").addEventListener("change", async (e) => {
     const v = (e.target as HTMLTextAreaElement).value;
     try { JSON.parse(v); s = await saveSettings({ script: v }); $("testOut").textContent = "Script saved."; } catch { $("testOut").textContent = "The script is not valid JSON."; }

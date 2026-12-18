@@ -4,10 +4,11 @@
 import type { ChatMessage } from "../src/types.js";
 
 const ext = (globalThis as unknown as { chrome: { runtime: { onConnect: { addListener(f: (port: Port) => void): void } } } }).chrome;
-interface Port { name: string; postMessage(m: unknown): void; onMessage: { addListener(f: (m: { messages: ChatMessage[]; model: string }) => void): void }; onDisconnect: { addListener(f: () => void): void } }
+interface Port { name: string; sender?: { tab?: unknown }; postMessage(m: unknown): void; onMessage: { addListener(f: (m: { messages: ChatMessage[]; model: string }) => void): void }; onDisconnect: { addListener(f: () => void): void } }
 
 ext.runtime.onConnect.addListener((port) => {
-  if (port.name !== "model") return;
+  // Only the background (no tab), never a content script, may run the model.
+  if (port.name !== "model" || port.sender?.tab) { (port as unknown as { disconnect(): void }).disconnect(); return; }
   const ctl = new AbortController();
   port.onDisconnect.addListener(() => ctl.abort());
   port.onMessage.addListener(async ({ messages, model }) => {

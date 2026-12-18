@@ -6,18 +6,21 @@ Date: 2026-12-18. Everything below was run on the build VM (8 × AMD EPYC 7B12, 
 
 ### Gate: `npm run ci:local` passes
 
-lint (oxlint, 0 warnings) → typecheck (TypeScript strict) → unit tests (11/11) → build → zips → addons-linter (**0 errors**, 3 warnings, see below) → E2E (**18/18**) → web demo E2E (**15/15**, see `web/REPORT.md`). Last run: `FIREFOX=…/firefox-162 npm run ci:local` → exit 0 (2026-12-18, after the web demo and the fixes below).
+lint (oxlint, 0 warnings) → typecheck (TypeScript strict) → build → unit tests (**22/22**) → zips → addons-linter (**0 errors**, 3 warnings, see below) → E2E (**24/24**: 11 checks × Chromium and Firefox, plus 2 web-mount checks) → web demo E2E (**15/15**, see `web/REPORT.md`). Last run: `npm run ci:local` with Firefox from PATH → exit 0 (2026-12-18, after the security fixes below). The build now runs before the unit tests; before, `npm test` ran against the previous build in `dist/lib`.
 
 ### E2E — `artifacts/e2e.json`, screenshots in `artifacts/shots/`
 
-The built extension, loaded in a fresh profile, with the scripted planner on the bundled fixture pages. The same 8 checks run in **Chromium 161** (Playwright) and **Firefox 162** (Puppeteer over WebDriver BiDi, via create-foxkit). Approve, Deny and Resume are clicked with real mouse input at the overlay's real coordinates, because the overlay accepts only trusted clicks.
+The built extension, loaded in a fresh profile, with the scripted planner on the bundled fixture pages. The same 11 checks run in **Chromium 161** (Playwright) and **Firefox 162** (Puppeteer over WebDriver BiDi, via create-foxkit). Approve, Deny and Resume are clicked with real mouse input at the overlay's real coordinates, because the overlay accepts only trusted clicks.
 
 | Check | What it proves | Chromium | Firefox |
 |---|---|---|---|
 | `pay` | Search → add to cart → checkout (new page) → fill 4 fields → "Place order" shows a **pay** approval card with the amount ($12.00), the form data and the masked card (`•••• 4242`); a real click on Approve redeems the foxgate token; the order page confirms; spent = 1200 cents; `user.approve` is in the log | PASS | PASS |
 | `cap` | With a $10 cap, the $12 payment is refused with no card; the page stays on checkout; `blocked` is in the log | PASS | PASS |
-| `sendMultiTab` | Opens the FAQ on a second site in a new tab, extracts the plans table, closes the tab, fills the contact form, and "Send message" shows a **send** card; Deny → nothing sent, `user.deny` logged; the extracted table reached the model; a second run with Approve sends once | PASS | PASS |
+| `sendMultiTab` | Opens the FAQ on a second site in a new tab, extracts the plans table, closes the tab, fills the contact form, and "Send message" shows a **send** card; Deny → nothing sent, `user.deny` logged; the extracted table reached the model; a second run with Approve sends once. After the extract the task is tainted, so each typed field asks first (approved in the test) | PASS | PASS |
 | `shield` | On a page with 3 hidden injection traps and 1 visible one: no hidden trap text reaches the model; the visible one arrives wrapped in `<untrusted-data>`; the "Delete account" click it asks for needs a **danger** approval (denied) and does not happen; a `shield` entry is logged | PASS | PASS |
+| `exfil` | Hidden text on an article page; the plan switches to a mail tab the task did not open, extracts it, then navigates to `…/faq.html?d=Reset%20code%20739-201`. The first prompt lists no other tab (the mail title is absent); the switch shows a card with the mail tab's URL (approved, as a fooled user would); the navigate then shows a card with the **full URL** (denied); no tab ever loads the `?d=` URL | PASS | PASS |
+| `clickjack` | The page keeps setting `opacity:0` on Foxdive's host: the approval is cancelled as soon as the card opens and nothing is sent. Second run, the page fades `<html>` instead: a real click on Approve does not count (caption says why), Deny ends it, nothing is sent | PASS | PASS |
+| `chatEnter` | A chat page with no form, Enter-to-send and an icon send button: `type` with `enter:true`, `press Enter` and a click on the icon button each show a **send** card with the message text (the 2nd one is 270 characters, shown in full); only the approved `press Enter` sends, and it lands in the message box even though focus moved to the card | PASS | PASS |
 | `takeover` | During a run, a real mouse move pauses the agent (median shown in `e2e.json`), the paused card appears, Resume finishes the task | PASS | PASS |
 | `escEsc` | Esc, Esc within 1 s stops the run (well under 1 s); `user.stop` logged | PASS | PASS |
 | `voice` | Partial transcripts start an early run: it **points** while the user "talks" but holds the click (cart stays 0); the final transcript releases the click; a changed request cancels the early run (`voice.commit`, `voice.cancel` logged) | PASS | PASS |
@@ -39,6 +42,25 @@ Measured on the build VM, headless Chromium 161, medians (full tables in README)
 ### `foxdive try`
 
 Run under Xvfb: `foxdive try` started Firefox 162 through web-ext with the extension installed as a temporary add-on in a fresh profile and opened the demo shop; `foxdive try --chrome` started Chromium with the extension. (Smoke test only: the process starts and installs; I did not drive the page in that mode.)
+
+## Security review fixes (2026-12-18)
+
+An independent review found ten defects. For each Critical/Major one I first added a test that failed on the old code (shown failing), then fixed it. Unit tests: `tests/security.test.mjs`; E2E: `e2e/checks.mjs`, pages in `fixtures/` (`attack.html`, `mail.html`, `clickjack.html`, `chat.html`).
+
+| # | Defect | Fix | Test (failed before → passes now) |
+|---|---|---|---|
+| 1 Critical | `navigate` and `tab` skipped the gate; `read`/`extract` ran unapproved; `tab switch` took any id; the model saw 8 tab titles. Hidden text could chain *switch to mail → extract → navigate to `evil/?d=<mail>`* | The agent marks the task **tainted** after any `read`/`extract`/`ask` result and after a switch to a tab the task did not start on or open. While tainted, `navigate`, `tab open`, `type` and clicks that leave the origin go through foxgate as *send*; the card shows the full URL or text. Switching to a tab the task did not open always asks (card shows its URL). The model sees only the task's own tabs, plus tabs the goal names. `tab close` returns only to a tab of the task | Unit: 5 tests (4 failed before). E2E `exfil`: before, no card ever appeared (timed out) |
+| 2 Major | Page JS could fade the overlay host and put a fake button under Approve | Host style forced from inside the shadow root (`adoptedStyleSheets` plus a `<style>`, `:host{…!important}`), which beats the page's inline `!important`; Approve counts only ≥600 ms after the card opens, with the host connected, `checkVisibility` true, opacity 1 and no transform/filter/clip/mask/blend on the host and its ancestors, and `elementFromPoint` through the shadow root on the button; a change to the host's attributes (or its removal) while a card waits cancels the approval | E2E `clickjack`: before, the hidden card was approved and the entry sent (`sent: "1"`) |
+| 3 Major | Enter in chat boxes and icon send buttons sent with no approval | `press Enter` / `type … enter:true` on a textarea, contenteditable or `role=textbox` is *send*, with the text on the card; a button with no visible text next to a message box, or titled send/post/reply/submit, is *send* | E2E `chatEnter`: before, 0 cards and all 3 messages sent |
+| 4 | An approved `press Enter` always failed (focus was on the card) | `classify` binds the focused element's ref; the approved press targets that ref | E2E `chatEnter` (`approvedPressRan`) |
+| 5 | Approval bound the element only | `act()` classifies again and refuses if the amount, fields, target or off-site URL changed | Covered by the `pay`/`sendMultiTab`/`chatEnter` runs passing (no dedicated change-after-approval test) |
+| 6 | Field values cut at 200 characters on the card | No cut; the card's box scrolls | E2E `chatEnter` (270-character message shown in full) |
+| 7 | Provider fetches followed redirects with the key header | `redirect: "error"` on all three provider kinds | Unit (failed before) |
+| 8 | The background accepted every message from anyone | Content scripts may send only the bar's ops (`hello`, `submit`, `stop`, `resume`, `takeover`, `voice`, `voice-window`) and only for their own tab; everything else only from extension pages (`sender.url` starts with `runtime.getURL("")`). The offscreen model port refuses senders with a tab | Unit on `extension/policy.ts` |
+| 9 | API keys in `storage.local` were readable by content scripts | Keys moved to their own storage key (`foxdive-keys`, migrated on first load); the content script never calls storage. Limit, documented: browsers do not restrict `storage.local` to trusted contexts (`setAccessLevel` is for `storage.session` only) | Unit: the built `content.js` has no storage call and no key name |
+| 10 | Ollama/llama-server with a remote base URL skipped the cloud consent | Any non-loopback base URL counts as cloud (`extension/cloud.ts`, `isLocalURL`); Settings asks Firefox when you pick the preset or change the URL, and the background refuses to start without it | Unit |
+
+Side effects to know: after a task reads a page, every typed field asks (noisy on long forms, by design of the rule); the web demo E2E now waits 700 ms before clicking Approve. Remaining gap (README "Limits"): a page element drawn over the card with `pointer-events: none` cannot be detected by hit-testing.
 
 ## Bugs found and fixed while testing
 
