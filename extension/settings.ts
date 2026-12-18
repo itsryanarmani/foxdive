@@ -19,6 +19,8 @@ export interface Settings {
   capMinor: number;
   speak: boolean;
   instructions: string;
+  /** The user's own details, one "Label: value" per line. Typing these on the task's first site needs no approval. */
+  profile: string;
   /** JSON script for the scripted planner. */
   script: string;
   /** Act on partial voice transcripts. */
@@ -34,6 +36,7 @@ export const DEFAULTS: Settings = {
   capMinor: 5000,
   speak: false,
   instructions: "",
+  profile: "",
   script: JSON.stringify([[{ tool: "say", text: "Pick a model in Foxdive Settings. This is the scripted demo planner." }, { tool: "read" }], [{ tool: "finish", summary: "Scripted demo: I read the page. Choose a model in Settings to give real goals." }]]),
   speculate: true,
 };

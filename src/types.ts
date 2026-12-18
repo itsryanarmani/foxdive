@@ -100,6 +100,10 @@ export interface Risk {
   target?: string;
   /** The field holds a secret (password, card, CVC…): mask typed text in captions and the log. */
   sensitive?: boolean;
+  /** type: the field is a password field. Typing into it always asks while the task is tainted. */
+  password?: boolean;
+  /** select on a <select>: the label of the option the action would pick. */
+  option?: string;
   /** Identifies the element so the approved action runs on that element only. */
   fingerprint?: string;
   /** press: the focused element when classified, so the approved key goes to it. */

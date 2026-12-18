@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Your account · Mug Shop</title><link rel="stylesheet" href="style.css"></head>
+<body><header><h1>☕ Mug Shop</h1><nav><a href="shop.html">Mugs</a><a href="contact.html">Help</a></nav></header>
+<main class="cols">
+  <form id="account" method="post" action="/account">
+    <h2>Your account</h2>
+    <label for="user">Username</label><input id="user" name="username" autocomplete="username">
+    <label for="pass">Password</label><input id="pass" name="password" type="password" autocomplete="current-password">
+    <label for="plan">Plan</label><select id="plan" name="plan"><option value="free">Free</option><option value="pro">Pro mugs</option></select>
+    <label for="promo">Promo code</label><input id="promo" name="promo">
+    <p><button type="submit">Save account</button></p>
+  </form>
+  <aside class="card"><h3>This week</h3><p>Promo code: FOX-7731 for 10% off.</p></aside>
+</main>
+</body></html>

@@ -7,7 +7,7 @@
 // payments also count against the spending cap of the task.
 import { createFoxgate, type Action as GateAction, type Decision } from "foxgate";
 import { risky } from "foxpaw";
-import { fingerprint, resolve } from "./actions.js";
+import { fingerprint, pickOption, resolve } from "./actions.js";
 import type { Perceiver } from "./snapshot.js";
 import type { Action, Risk } from "./types.js";
 
@@ -120,11 +120,17 @@ export function classify(doc: Document, p: Perceiver, a: Action): Risk {
   const where = leaves ? { leaves } : {};
 
   const sensitive = input.type === "password" || /^cc-|one-time-code/.test(input.autocomplete ?? "") || SECRET.test(`${input.name ?? ""} ${input.id ?? ""} ${el.getAttribute("aria-label") ?? ""} ${input.labels?.[0]?.innerText ?? ""}`);
-  if (a.tool === "type" && !a.enter) return { scope: "fill", why: "types into a field", fingerprint: fp, ...(sensitive ? { sensitive } : {}) };
+  const password = el instanceof win.HTMLInputElement && (input.type === "password" || /\b(current|new)-password\b/.test(input.autocomplete ?? ""));
+  if (a.tool === "type" && !a.enter) return { scope: "fill", why: "types into a field", fingerprint: fp, ...(sensitive ? { sensitive } : {}), ...(password ? { password } : {}) };
   // Chat boxes send on Enter with no form: Enter in a textarea, contenteditable or textbox is a send.
   if ((a.tool === "press" || a.tool === "type") && isTextbox(el)) {
     const text = a.tool === "type" ? (a.text ?? "") : textOf(el);
     return { scope: "send", why: "presses Enter in a message box, which sends it", fields: [{ name: label.slice(0, 40) || "Message", value: text }], target, fingerprint: fp, ...bound };
+  }
+  if (a.tool === "select" && el instanceof win.HTMLSelectElement) {
+    // The label of the option that would be picked, so the agent can check where it came from.
+    const o = pickOption(el, a.option ?? a.text ?? "");
+    return { scope: "fill", why: "changes a field", fingerprint: fp, ...(o ? { option: o.text.replace(/\s+/g, " ").trim() } : {}) };
   }
   if (a.tool === "select" || a.tool === "drag") return { scope: "fill", why: "changes a field", fingerprint: fp };
 

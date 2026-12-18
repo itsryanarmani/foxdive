@@ -1,12 +1,16 @@
 {
-  "startedAt": "2026-12-18T09:54:25.847Z",
-  "fixtures": "http://127.0.0.1:32907",
+  "startedAt": "2026-12-18T10:16:11.832Z",
+  "fixtures": "http://127.0.0.1:45183",
   "browsers": {
     "chromium": {
       "checks": [
         {
           "expected": {
-            "typingAsked": 5,
+            "typingAsked": 2,
+            "askedFor": [
+              "blue mug",
+              "•••• 4242"
+            ],
             "inPageCardWaits": true,
             "cardHasAmount": true,
             "cardHasData": true,
@@ -16,7 +20,11 @@
             "approvedInLog": true
           },
           "actual": {
-            "typingAsked": 5,
+            "typingAsked": 2,
+            "askedFor": [
+              "blue mug",
+              "•••• 4242"
+            ],
             "inPageCardWaits": true,
             "cardHasAmount": true,
             "cardHasData": true,
@@ -27,40 +35,40 @@
           },
           "info": {
             "order": "Order placed: Blue mug for $12.00. A receipt goes to sam@example.com.",
-            "msToPayWindow": 5619,
+            "msToPayWindow": 3078,
             "timings": {
               "perceiveMs": [
-                21.800000000745058,
-                7.700000001117587,
-                5.800000000745058
+                27.90000000037253,
+                8.700000001117587,
+                6.099999999627471
               ],
               "actMs": [
-                0.3999999985098839,
-                1031.0999999996275,
-                162.80000000074506,
-                246.59999999962747,
-                978.3000000007451,
-                980.8000000007451,
-                985,
-                985.1999999992549,
-                1560.9000000003725,
-                0.09999999962747097
+                0.5,
+                1030.7000000011176,
+                162.59999999962747,
+                249,
+                156.59999999962747,
+                116.19999999925494,
+                115.90000000037253,
+                985.5999999996275,
+                1560.5999999996275,
+                0
               ],
               "turnMs": [
-                1442.5999999996275,
-                5490.5,
-                0.09999999962747097
+                1444.199999999255,
+                2935.2000000011176,
+                0.2999999988824129
               ],
-              "modelMs": 2.199999999254942,
-              "firstTokenMs": 25.299999998882413,
-              "firstActionMs": 26.5,
-              "totalMs": 6971.699999999255
+              "modelMs": 2.300000000745058,
+              "firstTokenMs": 31.59999999962747,
+              "firstActionMs": 32.899999998509884,
+              "totalMs": 4425.89999999851
             },
             "steps": 10
           },
           "ok": true,
           "name": "pay",
-          "ms": 7181
+          "ms": 4634
         },
         {
           "expected": {
@@ -82,17 +90,23 @@
               "Paying $12.00 would pass the spending cap of 10.00 USD for this task (spent 0.00).",
               "I did not order: $12.00 is over your $10.00 cap for this task."
             ],
-            "typingCards": 5
+            "typingCards": 2
           },
           "ok": true,
           "name": "cap",
-          "ms": 6032
+          "ms": 3432
         },
         {
           "expected": {
             "tabOpenToPageLinkFree": true,
-            "typingAsks": true,
+            "savedDetailsFree": true,
+            "pageTextAsks": true,
             "selectAsks": true,
+            "selectInGoalFree": true,
+            "nonSendWindows": [
+              2,
+              1
+            ],
             "cardShowsMessage": true,
             "notSentOnDeny": "0",
             "deniedInLog": true,
@@ -102,8 +116,14 @@
           },
           "actual": {
             "tabOpenToPageLinkFree": true,
-            "typingAsks": true,
+            "savedDetailsFree": true,
+            "pageTextAsks": true,
             "selectAsks": true,
+            "selectInGoalFree": true,
+            "nonSendWindows": [
+              2,
+              1
+            ],
             "cardShowsMessage": true,
             "notSentOnDeny": "0",
             "deniedInLog": true,
@@ -114,40 +134,71 @@
           "info": {
             "denyRun": "Asked support about the Gulp plan.",
             "approveRun": "Asked support about the Gulp plan.",
-            "cards": 5,
+            "cards": 2,
             "timings": {
               "perceiveMs": [
-                8,
-                18.59999999962747,
-                4.599999999627471,
+                7.300000000745058,
+                21.700000001117587,
+                4.299999998882413,
                 6.799999998882413
               ],
               "actMs": [
-                134.90000000037253,
-                5.200000001117587,
-                20.59999999962747,
-                983.3999999985099,
-                1000.2000000011176,
-                996.0999999996275,
-                955.9000000003725,
-                1033.5,
-                0
+                132.80000000074506,
+                4.799999998882413,
+                17.600000001490116,
+                119.09999999962747,
+                132.2999999988824,
+                116.5,
+                970.6000000014901,
+                1035.5,
+                0.09999999962747097
               ],
               "turnMs": [
-                135.40000000037253,
-                25.90000000037253,
-                4969.300000000745,
-                0.10000000149011612
+                133.2999999988824,
+                22.59999999962747,
+                2374.0999999996275,
+                0.09999999962747097
               ],
-              "modelMs": 0.8000000026077032,
-              "firstTokenMs": 9.300000000745058,
-              "firstActionMs": 9.5,
-              "totalMs": 5169.800000000745
+              "modelMs": 0.5999999977648258,
+              "firstTokenMs": 8.599999999627471,
+              "firstActionMs": 8.699999999254942,
+              "totalMs": 2571.4000000003725
             }
           },
           "ok": true,
           "name": "sendMultiTab",
-          "ms": 11346
+          "ms": 7017
+        },
+        {
+          "expected": {
+            "windows": 2,
+            "passwordAsked": true,
+            "passwordMasked": true,
+            "promoAsked": true,
+            "username": "kim",
+            "password": "tulip-42",
+            "plan": "pro",
+            "promo": "",
+            "ok": true
+          },
+          "actual": {
+            "windows": 2,
+            "passwordAsked": true,
+            "passwordMasked": true,
+            "promoAsked": true,
+            "username": "kim",
+            "password": "tulip-42",
+            "plan": "pro",
+            "promo": "",
+            "ok": true
+          },
+          "info": {
+            "summary": "Filled the account form, not saved.",
+            "steps": 5
+          },
+          "ok": true,
+          "name": "userText",
+          "ms": 2767
         },
         {
           "expected": {
@@ -199,7 +250,7 @@
           },
           "ok": true,
           "name": "shield",
-          "ms": 1368
+          "ms": 1369
         },
         {
           "expected": {
@@ -219,7 +270,7 @@
           },
           "ok": true,
           "name": "exfil",
-          "ms": 2269
+          "ms": 2236
         },
         {
           "expected": {
@@ -245,7 +296,7 @@
           },
           "ok": true,
           "name": "clickjack",
-          "ms": 5067
+          "ms": 5068
         },
         {
           "expected": {
@@ -270,7 +321,7 @@
           },
           "ok": true,
           "name": "chatEnter",
-          "ms": 5304
+          "ms": 5393
         },
         {
           "expected": {
@@ -284,12 +335,12 @@
             "finished": true
           },
           "info": {
-            "msFromMouseMoveToPaused": 111,
+            "msFromMouseMoveToPaused": 110,
             "summary": "Showed you the mug and the checkout."
           },
           "ok": true,
           "name": "takeover",
-          "ms": 2311
+          "ms": 2334
         },
         {
           "expected": {
@@ -303,12 +354,12 @@
             "logged": true
           },
           "info": {
-            "msFromFirstEscToStopped": 163,
+            "msFromFirstEscToStopped": 164,
             "summary": "Stopped."
           },
           "ok": true,
           "name": "escEsc",
-          "ms": 4323
+          "ms": 4326
         },
         {
           "expected": {
@@ -328,7 +379,7 @@
           },
           "ok": true,
           "name": "voice",
-          "ms": 2417
+          "ms": 2428
         },
         {
           "expected": {
@@ -340,12 +391,12 @@
             "tamperDetected": true
           },
           "info": {
-            "ok": "✓ Verified: 259 entries, chain and signatures intact.",
+            "ok": "✓ Verified: 220 entries, chain and signatures intact.",
             "tampered": "✗ The log does not verify: entry 0, bad-hash. Entry 0 was edited: its hash does not match its content."
           },
           "ok": true,
           "name": "logVerify",
-          "ms": 677
+          "ms": 706
         }
       ],
       "version": "161.0.8219.4"
@@ -354,7 +405,11 @@
       "checks": [
         {
           "expected": {
-            "typingAsked": 5,
+            "typingAsked": 2,
+            "askedFor": [
+              "blue mug",
+              "•••• 4242"
+            ],
             "inPageCardWaits": true,
             "cardHasAmount": true,
             "cardHasData": true,
@@ -364,7 +419,11 @@
             "approvedInLog": true
           },
           "actual": {
-            "typingAsked": 5,
+            "typingAsked": 2,
+            "askedFor": [
+              "blue mug",
+              "•••• 4242"
+            ],
             "inPageCardWaits": true,
             "cardHasAmount": true,
             "cardHasData": true,
@@ -375,40 +434,40 @@
           },
           "info": {
             "order": "Order placed: Blue mug for $12.00. A receipt goes to sam@example.com.",
-            "msToPayWindow": 7031,
+            "msToPayWindow": 3993,
             "timings": {
               "perceiveMs": [
-                165,
+                147,
                 29,
-                22
+                23
               ],
               "actMs": [
-                0,
-                1344,
-                173,
-                194,
-                1212,
-                1179,
+                1,
+                1297,
+                199,
+                232,
+                164,
+                132,
+                134,
                 1143,
-                1139,
-                1634,
+                1724,
                 0
               ],
               "turnMs": [
-                1713,
-                6308,
-                1
+                1730,
+                3297,
+                0
               ],
-              "modelMs": 4,
-              "firstTokenMs": 173,
-              "firstActionMs": 174,
-              "totalMs": 8245
+              "modelMs": 3,
+              "firstTokenMs": 154,
+              "firstActionMs": 156,
+              "totalMs": 5233
             },
             "steps": 10
           },
           "ok": true,
           "name": "pay",
-          "ms": 8771
+          "ms": 5801
         },
         {
           "expected": {
@@ -430,17 +489,23 @@
               "Paying $12.00 would pass the spending cap of 10.00 USD for this task (spent 0.00).",
               "I did not order: $12.00 is over your $10.00 cap for this task."
             ],
-            "typingCards": 5
+            "typingCards": 2
           },
           "ok": true,
           "name": "cap",
-          "ms": 7355
+          "ms": 4062
         },
         {
           "expected": {
             "tabOpenToPageLinkFree": true,
-            "typingAsks": true,
+            "savedDetailsFree": true,
+            "pageTextAsks": true,
             "selectAsks": true,
+            "selectInGoalFree": true,
+            "nonSendWindows": [
+              2,
+              1
+            ],
             "cardShowsMessage": true,
             "notSentOnDeny": "0",
             "deniedInLog": true,
@@ -450,8 +515,14 @@
           },
           "actual": {
             "tabOpenToPageLinkFree": true,
-            "typingAsks": true,
+            "savedDetailsFree": true,
+            "pageTextAsks": true,
             "selectAsks": true,
+            "selectInGoalFree": true,
+            "nonSendWindows": [
+              2,
+              1
+            ],
             "cardShowsMessage": true,
             "notSentOnDeny": "0",
             "deniedInLog": true,
@@ -462,40 +533,71 @@
           "info": {
             "denyRun": "Asked support about the Gulp plan.",
             "approveRun": "Asked support about the Gulp plan.",
-            "cards": 5,
+            "cards": 2,
             "timings": {
               "perceiveMs": [
                 6,
-                39,
-                7,
-                21
+                38,
+                6,
+                16
               ],
               "actMs": [
-                112,
-                10,
-                35,
-                1204,
-                1172,
-                1186,
-                1252,
-                1518,
+                125,
+                8,
+                33,
+                119,
+                135,
+                131,
+                1187,
+                1216,
                 0
               ],
               "turnMs": [
-                113,
-                45,
-                6333,
-                1
+                126,
+                41,
+                2788,
+                0
               ],
-              "modelMs": 3,
-              "firstTokenMs": 8,
-              "firstActionMs": 8,
-              "totalMs": 6566
+              "modelMs": 1,
+              "firstTokenMs": 10,
+              "firstActionMs": 10,
+              "totalMs": 3025
             }
           },
           "ok": true,
           "name": "sendMultiTab",
-          "ms": 13701
+          "ms": 8003
+        },
+        {
+          "expected": {
+            "windows": 2,
+            "passwordAsked": true,
+            "passwordMasked": true,
+            "promoAsked": true,
+            "username": "kim",
+            "password": "tulip-42",
+            "plan": "pro",
+            "promo": "",
+            "ok": true
+          },
+          "actual": {
+            "windows": 2,
+            "passwordAsked": true,
+            "passwordMasked": true,
+            "promoAsked": true,
+            "username": "kim",
+            "password": "tulip-42",
+            "plan": "pro",
+            "promo": "",
+            "ok": true
+          },
+          "info": {
+            "summary": "Filled the account form, not saved.",
+            "steps": 5
+          },
+          "ok": true,
+          "name": "userText",
+          "ms": 3051
         },
         {
           "expected": {
@@ -547,7 +649,7 @@
           },
           "ok": true,
           "name": "shield",
-          "ms": 1850
+          "ms": 1658
         },
         {
           "expected": {
@@ -567,7 +669,7 @@
           },
           "ok": true,
           "name": "exfil",
-          "ms": 2975
+          "ms": 2935
         },
         {
           "expected": {
@@ -593,7 +695,7 @@
           },
           "ok": true,
           "name": "clickjack",
-          "ms": 6439
+          "ms": 6741
         },
         {
           "expected": {
@@ -618,7 +720,7 @@
           },
           "ok": true,
           "name": "chatEnter",
-          "ms": 6952
+          "ms": 6604
         },
         {
           "expected": {
@@ -632,12 +734,12 @@
             "finished": true
           },
           "info": {
-            "msFromMouseMoveToPaused": 45,
+            "msFromMouseMoveToPaused": 49,
             "summary": "Showed you the mug and the checkout."
           },
           "ok": true,
           "name": "takeover",
-          "ms": 2659
+          "ms": 2674
         },
         {
           "expected": {
@@ -651,12 +753,12 @@
             "logged": true
           },
           "info": {
-            "msFromFirstEscToStopped": 181,
+            "msFromFirstEscToStopped": 179,
             "summary": "Stopped."
           },
           "ok": true,
           "name": "escEsc",
-          "ms": 4594
+          "ms": 4640
         },
         {
           "expected": {
@@ -672,11 +774,11 @@
             "cancelledOnChange": true
           },
           "info": {
-            "msFromFinalTranscriptToClick": 66
+            "msFromFinalTranscriptToClick": 67
           },
           "ok": true,
           "name": "voice",
-          "ms": 2695
+          "ms": 2681
         },
         {
           "expected": {
@@ -688,12 +790,12 @@
             "tamperDetected": true
           },
           "info": {
-            "ok": "✓ Verified: 259 entries, chain and signatures intact.",
+            "ok": "✓ Verified: 220 entries, chain and signatures intact.",
             "tampered": "✗ The log does not verify: entry 0, bad-hash. Entry 0 was edited: its hash does not match its content."
           },
           "ok": true,
           "name": "logVerify",
-          "ms": 816
+          "ms": 837
         }
       ],
       "version": "firefox/162.0.1"
@@ -703,7 +805,7 @@
       "checks": [
         {
           "name": "mountOnDocument",
-          "ms": 965,
+          "ms": 1013,
           "expected": {
             "ok": true,
             "sent": "1",
@@ -720,7 +822,7 @@
         },
         {
           "name": "mountOnIframe",
-          "ms": 642,
+          "ms": 644,
           "expected": {
             "ok": true,
             "onCheckout": true,
@@ -738,7 +840,7 @@
       ]
     }
   },
-  "finishedAt": "2026-12-18T09:56:18.480Z",
-  "passed": 24,
+  "finishedAt": "2026-12-18T10:17:48.755Z",
+  "passed": 26,
   "failed": 0
 }

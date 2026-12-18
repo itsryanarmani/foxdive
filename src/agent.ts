@@ -4,7 +4,10 @@
 // at a page puts page text in the model's context, so a task is tainted from its
 // first observation: opening a URL that is not exactly a link on the page or in
 // the goal, typing, picking, dragging, and clicks on another site than the one
-// the task started on ask first too, so page text cannot carry data out. The
+// the task started on ask first too, so page text cannot carry data out. One
+// exception: typing (no Enter) or picking text the user wrote themselves (the
+// goal, saved facts, custom instructions, saved details) on the site the task
+// started on, outside password fields, runs without a window. The
 // user can take over (pause), resume, or stop (Esc Esc) at any time.
 import { createSafety, mask, type Approval, type Safety } from "./safety.js";
 import { ActionStream, pointTags, stripTags, type Parsed } from "./stream.js";
@@ -41,6 +44,8 @@ export interface AgentOptions {
   trail?: Trail;
   memory?: Memories;
   instructions?: string;
+  /** The user's saved details (Settings), one "Label: value" per line. Shown to the model; typing them needs no approval. */
+  profile?: string;
   /** Spending cap per task, in minor units (cents). */
   capMinor?: number;
   maxTurns?: number;
@@ -89,8 +94,12 @@ export class Agent {
   private tainted = false;
   /** Origin of the page the task first looked at. Clicks on other origins ask while tainted. */
   private firstOrigin: string | null = null;
+  /** The site the task started on, for the user-text exception: the origin, or for an opaque origin (file:, about:srcdoc) the URL without its hash. */
+  private firstSite: string | null = null;
   /** The page as last seen: its URL and the full hrefs of its links. */
   private page: { url: string; links: string[] } = { url: "", links: [] };
+  /** Text the user wrote: the goal, custom instructions, saved details and saved facts. */
+  private userText: string[] = [];
   readonly safety: Safety;
   goal = "";
 
@@ -189,18 +198,22 @@ export class Agent {
     let emptyTurns = 0;
     this.tainted = false;
     this.firstOrigin = null;
+    this.firstSite = null;
     this.page = { url: "", links: [] };
+    this.userText = [goal];
     void o.trail?.add("user.goal", { goal, provider: o.provider.id });
     this.setState("thinking");
     try {
       const facts = (await o.memory?.recall(goal).catch(() => [])) ?? [];
+      const saved = (await o.memory?.list().catch(() => [])) ?? [];
+      this.userText = [goal, o.instructions ?? "", o.profile ?? "", ...facts, ...saved.map((f) => f.text)];
       let tp = this.now();
       let seen = await o.driver.observe(true);
       this.look(seen.obs);
       timings.perceiveMs.push(this.now() - tp);
       this.emit({ type: "observe", obs: seen.obs });
       this.logShield(seen.shield);
-      const first = firstMessages({ goal, page: seen.obs.text, tabs: seen.tabs, instructions: o.instructions, facts });
+      const first = firstMessages({ goal, page: seen.obs.text, tabs: seen.tabs, instructions: o.instructions, profile: o.profile, facts });
       let messages: ChatMessage[] = [...first];
       const history: string[] = [];
 
@@ -315,7 +328,7 @@ export class Agent {
         if (messages.length > 9) {
           const full = await o.driver.observe(true);
           this.look(full.obs);
-          messages = [...firstMessages({ goal, page: full.obs.text, tabs: full.tabs, instructions: o.instructions, facts })];
+          messages = [...firstMessages({ goal, page: full.obs.text, tabs: full.tabs, instructions: o.instructions, profile: o.profile, facts })];
           messages.push({ role: "assistant", content: "(earlier steps)" }, nextUserMessage(history.slice(-12), "Page is above.", full.tabs));
         } else {
           messages.push({ role: "assistant", content: reply.trim().slice(0, 2000) || "(no reply)" });
@@ -353,6 +366,7 @@ export class Agent {
     const links = obs.kind === "same" ? (url === this.page.url ? this.page.links : []) : (snap?.links ?? []);
     this.page = { url, links };
     if (this.firstOrigin === null) this.firstOrigin = originOf(url);
+    if (this.firstSite === null) this.firstSite = siteOf(url);
     this.tainted = true;
   }
 
@@ -484,9 +498,19 @@ export class Agent {
     return false;
   }
 
-  /** While tainted: typing, picking, dragging, clicks that leave the site and clicks on another site than the first one ask first. */
+  /**
+   * While tainted: typing, picking, dragging, clicks that leave the site and clicks on another site than the first one ask first.
+   * Except typing (no Enter) and picking text the user wrote, on the first site, outside password fields: see userSourced().
+   */
   private taintRisk(a: Action, r: Risk): Risk {
     if (!this.tainted || (r.scope !== "read" && r.scope !== "fill")) return r;
+    const home = !!this.firstSite && siteOf(this.page.url) === this.firstSite;
+    if (a.tool === "type" && !a.enter && r.scope === "fill" && !r.password && home && userSourced(a.text ?? "", this.userText)) {
+      return { ...r, why: "types text you wrote (goal, memory or saved details) on the site the task started on" };
+    }
+    if (a.tool === "select" && r.scope === "fill" && r.option && home && userSourced(r.option, this.userText)) {
+      return { ...r, why: "picks an option named in your goal, memory or saved details on the site the task started on" };
+    }
     if (a.tool === "type") return { ...r, scope: "send", why: "types text the model chose after seeing page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
     if (a.tool === "select") return { ...r, scope: "send", why: "picks an option the model chose after seeing page data", fields: [{ name: "Option", value: a.option ?? a.text ?? "" }] };
     if (a.tool === "drag") return { ...r, scope: "send", why: "drags an element after seeing page data", fields: [{ name: "Drop on", value: `[${a.to ?? "?"}]` }] };
@@ -497,6 +521,36 @@ export class Agent {
     }
     return r;
   }
+}
+
+const norm = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
+const WORDCHAR = /[\p{L}\p{N}]/u;
+
+/**
+ * True if `text` appears verbatim (case-insensitive, whitespace-normalised) in one of
+ * `sources`, and not as part of a longer word or number ("739" is not in "739201").
+ * Empty text never counts.
+ */
+export function userSourced(text: string, sources: string[]): boolean {
+  const want = norm(text);
+  if (!want) return false;
+  const cutStart = WORDCHAR.test(want[0] ?? "");
+  const cutEnd = WORDCHAR.test(want.at(-1) ?? "");
+  for (const src of sources) {
+    const s = norm(src);
+    for (let i = s.indexOf(want); i !== -1; i = s.indexOf(want, i + 1)) {
+      const okStart = !cutStart || !WORDCHAR.test(s[i - 1] ?? " ");
+      const okEnd = !cutEnd || !WORDCHAR.test(s[i + want.length] ?? " ");
+      if (okStart && okEnd) return true;
+    }
+  }
+  return false;
+}
+
+/** The origin, or for an opaque origin ("null": file:, about:srcdoc, data:) the URL without its hash, so two different files do not count as one site. */
+function siteOf(url: string): string {
+  const o = originOf(url);
+  return o && o !== "null" ? o : url.replace(/#.*$/, "");
 }
 
 function originOf(url: string): string {

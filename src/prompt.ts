@@ -40,12 +40,15 @@ export interface PromptParts {
   page: string;
   tabs?: string;
   instructions?: string;
+  /** The user's saved details, one "Label: value" per line. */
+  profile?: string;
   facts?: string[];
 }
 
 export function firstMessages(p: PromptParts): ChatMessage[] {
   const extra: string[] = [];
   if (p.instructions?.trim()) extra.push(`User's custom instructions:\n${p.instructions.trim().slice(0, 1500)}`);
+  if (p.profile?.trim()) extra.push(`User's saved details (use them to fill forms):\n${p.profile.trim().slice(0, 1500)}`);
   if (p.facts?.length) extra.push(`Saved facts about the user:\n${p.facts.map((f) => `- ${f}`).join("\n")}`);
   return [
     { role: "system", content: extra.length ? `${SYSTEM}\n\n${extra.join("\n\n")}` : SYSTEM },

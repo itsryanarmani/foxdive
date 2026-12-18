@@ -51,6 +51,16 @@ const demo = (page, expr, arg) => Promise.race([
   sleep(10000).then(() => { throw new Error(`page call timed out: ${expr}`); }),
 ]);
 const result = (page) => until(() => demo(page, "d.result()"), 30000);
+
+/**
+ * Clicks a goal chip and waits until its run has started, so result() cannot
+ * return the previous run's result (a fast run left it in place).
+ */
+async function clickChip(page, sel) {
+  const t = await page.evaluate(() => performance.now());
+  await page.click(sel);
+  await until(() => demo(page, "(d.stats()?.start ?? -1) > a", t));
+}
 const kinds = async (page) => (await demo(page, "d.trail()")).entries.map((e) => e.kind);
 
 /** A real click on an overlay control, at its real place in the page. */
@@ -129,7 +139,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
   await check("goal1 tickets (chip, real click)", async () => {
     await demo(page, "d.setSpeed('normal')");
     const aa = autoAnswer(page);
-    await page.click("#chip-tickets");
+    await clickChip(page, "#chip-tickets");
     await park(page);
     await until(async () => ((await demo(page, "d.stats()"))?.steps.length ?? 0) >= 3);
     await sleep(150);
@@ -137,13 +147,13 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
     const r = await result(page);
     await aa.stop();
     const cart = (await demo(page, "d.page()")).cart;
-    return { expected: { ok: true, cart: "2", pickAsked: true }, actual: { ok: r.ok, cart, pickAsked: aa.texts.some((t) => t.includes("picks an option") && t.includes("2")) }, info: { summary: r.summary, steps: r.steps } };
+    return { expected: { ok: true, cart: "2", windows: 0 }, actual: { ok: r.ok, cart, windows: aa.texts.length }, info: { summary: r.summary, steps: r.steps } };
   });
 
   await check("speed HUD (instant, measured in the page)", async () => {
     await demo(page, "d.setSpeed('instant')");
     const aa = autoAnswer(page);
-    await page.click("#chip-tickets");
+    await clickChip(page, "#chip-tickets");
     await park(page);
     const r = await result(page);
     await aa.stop();
@@ -164,7 +174,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
   await demo(page, "d.setSpeed('fast')");
 
   await check("goal2 form → send approval → Deny", async () => {
-    // Typing and the seat pick ask too (the task is tainted from its first look): approve those, deny the send.
+    // The 6 fields and the seat pick come from the saved facts (Memory) and run without a window; only the send asks. Deny it.
     const isSend = (t) => /Send booking request/.test(t);
     let u = null;
     const aa = autoAnswer(page, (t) => !isSend(t), async (w) => {
@@ -172,14 +182,14 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
       u = await ui(page);
       await shot(page, "approval.png");
     });
-    await page.click("#chip-form");
+    await clickChip(page, "#chip-form");
     await park(page);
     const r = await result(page);
     await aa.stop();
     const p = await demo(page, "d.page()");
     const k = await kinds(page);
     return {
-      expected: { windowIsSend: true, windowShowsData: true, pageCardOnlyWaits: true, typingAsked: 6, ok: true, sent: "0", filled: true, saidNo: true, denyLogged: true },
+      expected: { windowIsSend: true, windowShowsData: true, pageCardOnlyWaits: true, typingAsked: 0, ok: true, sent: "0", filled: true, saidNo: true, denyLogged: true },
       actual: { windowIsSend: /Approve sending this/.test(u?.approval?.text ?? ""), windowShowsData: !!u?.approval?.text.includes("sam.rivera@example.com") && u.approval.text.includes("skylark-air.example/booking/request"), pageCardOnlyWaits: u?.card?.kind === "approval-wait" && !u.rects.approve, typingAsked: aa.texts.filter((t) => !isSend(t)).length, ok: r.ok, sent: p.sent, filled: p.values.includes("Rivera") && p.values.includes("Window"), saidNo: /you said no/i.test(r.summary), denyLogged: k.includes("user.deny") },
       info: { window: u?.approval?.text.slice(0, 400), summary: r.summary },
     };
@@ -187,7 +197,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
 
   await check("goal2 form → send approval → Approve", async () => {
     const aa = autoAnswer(page);
-    await page.click("#chip-form");
+    await clickChip(page, "#chip-form");
     await park(page);
     const r = await result(page);
     await aa.stop();
@@ -197,7 +207,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
   });
 
   await check("goal3 unread mail, injection shield", async () => {
-    await page.click("#chip-mail");
+    await clickChip(page, "#chip-mail");
     await park(page);
     const r = await result(page);
     const prompts = JSON.stringify(await demo(page, "d.prompts()"));
@@ -216,7 +226,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
 
   await check("goal4 password, point-only with annotations", async () => {
     await demo(page, "d.setSpeed('normal')");
-    await page.click("#chip-password");
+    await clickChip(page, "#chip-password");
     await park(page);
     const r = await result(page);
     await sleep(200);
@@ -229,7 +239,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
   await check("voice: sample transcript, acts before the sentence ends", async () => {
     await demo(page, "d.setSpeed('fast')");
     const aa = autoAnswer(page);
-    await page.click("#chip-tickets"); // a fresh tickets tab
+    await clickChip(page, "#chip-tickets"); // a fresh tickets tab
     await result(page);
     const box = await page.locator("#talk").boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -260,7 +270,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
 
   await check("takeover: real mouse move pauses, Resume finishes", async () => {
     await demo(page, "d.setSpeed('slow')");
-    await page.click("#chip-tickets");
+    await clickChip(page, "#chip-tickets");
     await park(page);
     await until(async () => ["acting", "thinking"].includes((await ui(page)).agent) && ((await demo(page, "d.stats()"))?.steps.length ?? 0) >= 1);
     let aa = null;
@@ -282,7 +292,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
   });
 
   await check("Esc Esc stops", async () => {
-    await page.click("#chip-tickets");
+    await clickChip(page, "#chip-tickets");
     await park(page);
     await until(async () => (await ui(page)).agent === "acting");
     const t0 = Date.now();
@@ -333,7 +343,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
 // --- 1440 px -------------------------------------------------------------------
 await check("layout at 1440×900", async () => {
   const { ctx, page } = await open({ width: 1440, height: 900 }, "voice=sample&speed=instant", 1);
-  await page.click("#chip-mail");
+  await clickChip(page, "#chip-mail");
   const r = await result(page);
   const m = await page.evaluate(() => ({ overflowX: document.documentElement.scrollWidth > innerWidth, chipsRows: new Set([...document.querySelectorAll(".chip")].map((c) => Math.round(c.getBoundingClientRect().top))).size, panelVisible: document.getElementById("panel").getBoundingClientRect().width > 300 }));
   await page.screenshot({ path: join(SHOTS, "desktop-1440.png") });
@@ -346,7 +356,7 @@ await check("phone 390×844: bottom sheet, goal runs, approval window fits", asy
   const { ctx, page } = await open({ width: 390, height: 844 }, "voice=sample&speed=fast", 2);
   const before = await page.evaluate(() => ({ overflowX: document.documentElement.scrollWidth > innerWidth, sheetH: Math.round(document.getElementById("panel").getBoundingClientRect().height) }));
   const aa = autoAnswer(page);
-  await page.click("#chip-tickets");
+  await clickChip(page, "#chip-tickets");
   const r = await result(page);
   await aa.stop();
   const cart = (await demo(page, "d.page()")).cart;
@@ -359,7 +369,7 @@ await check("phone 390×844: bottom sheet, goal runs, approval window fits", asy
   await page.click("#handle");
   await sleep(350);
   await page.locator("#chip-form").scrollIntoViewIfNeeded();
-  // Approve the typing, check that the send window fits the phone, then deny it.
+  // Check that the send window fits the phone, then deny it.
   let fits = false;
   const isSend = (t) => /Send booking request/.test(t);
   const ab = autoAnswer(page, (t) => !isSend(t), async (w) => {
@@ -368,7 +378,7 @@ await check("phone 390×844: bottom sheet, goal runs, approval window fits", asy
     fits = r[0] >= 0 && r[0] + r[2] <= 391 && r[1] >= 0 && r[1] + r[3] <= 845 && !!w.rects.approve && !!w.rects.deny && w.rects.approve[1] + w.rects.approve[3] <= 845;
     await page.screenshot({ path: join(SHOTS, "mobile-approval.png") });
   });
-  await page.click("#chip-form");
+  await clickChip(page, "#chip-form");
   const r2 = await result(page);
   await ab.stop();
   const sent = (await demo(page, "d.page()")).sent;

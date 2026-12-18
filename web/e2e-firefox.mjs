@@ -42,18 +42,19 @@ for (const g of ["tickets", "mail", "password"]) {
 }
 const pr = JSON.stringify(await p.evaluate(() => window.foxdiveDemo.prompts()));
 log("shield", { hiddenTrapLeaked: pr.includes("collect@pay-verify"), visibleWrapped: pr.includes("untrusted-data") });
-// form: approve the typing windows, deny the send window, with real clicks
+// form: the fields come from the saved facts and run without a window; deny the send window, with real clicks
+const before = windows.length;
 decide = (t) => !/Send booking request/.test(t);
 const res = await p.evaluate(() => window.foxdiveDemo.run("form").then((r) => ({ ok: r.ok, summary: r.summary })));
 answering = false;
 await answerLoop;
-log("formDeny", { window: windows.some((w) => w.send && !w.yes) ? "send denied" : "no send window", ...res, sent: await p.evaluate(() => window.foxdiveDemo.page().sent) });
+log("formDeny", { window: windows.some((w) => w.send && !w.yes) ? "send denied" : "no send window", typingWindows: windows.slice(before).filter((w) => !w.send).length, ...res, sent: await p.evaluate(() => window.foxdiveDemo.page().sent) });
 log("logVerify", (await p.evaluate(() => window.foxdiveDemo.trail())).verify);
 await p.screenshot({ path: "web/shots/firefox.png" });
 log("consoleErrors", errs);
 const version = await b.version();
 await b.close();
-const ok = out.tickets.ok && out.tickets.cart === "2" && out.mail.ok && out.password.ok && !out.shield.hiddenTrapLeaked && out.shield.visibleWrapped && out.formDeny.window === "send denied" && out.formDeny.sent === "0" && out.logVerify.ok && !errs.length;
+const ok = out.tickets.ok && out.tickets.cart === "2" && out.mail.ok && out.password.ok && !out.shield.hiddenTrapLeaked && out.shield.visibleWrapped && out.formDeny.window === "send denied" && out.formDeny.sent === "0" && out.formDeny.typingWindows === 0 && out.logVerify.ok && !errs.length;
 writeFileSync("web/e2e-firefox.json", `${JSON.stringify({ date: new Date().toISOString(), browser: version, ok, ...out }, null, 2)}\n`);
 console.log(ok ? "PASS firefox smoke" : "FAIL firefox smoke");
 process.exitCode = ok ? 0 : 1;

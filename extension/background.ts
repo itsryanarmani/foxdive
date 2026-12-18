@@ -306,6 +306,7 @@ async function startTask(tabId: number, goal: string, opts: { hold?: boolean } =
     trail: await trail(),
     memory: memory(),
     instructions: s.instructions,
+    profile: s.profile,
     capMinor: s.capMinor,
     onEvent: (e) => { events.push(e); if (events.length > 500) events.shift(); },
   });

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { build } from "esbuild";
-import { Agent, createProvider, describeApproval, isLocalURL, scriptedProvider } from "../dist/lib/index.js";
+import { Agent, createProvider, describeApproval, isLocalURL, memoryMemories, scriptedProvider, userSourced } from "../dist/lib/index.js";
 
 function driver(over = {}) {
   const log = { acts: [], navs: [], tabs: [], approvals: [] };
@@ -286,4 +286,107 @@ test("a takeover during the buddy's flight skips the action: no approval window,
   await agent.run("pick 2");
   assert.equal(log.approvals.length, 0);
   assert.equal(log.acts.length, 0);
+});
+
+// Round 3: typing or picking text the user wrote, on the task's first site, outside password fields, runs without a window.
+const FIELD = { scope: "fill", why: "types into a field", fingerprint: "input||Name|" };
+/** A run on mail.test (or `pages[n]` for the n-th look) with a field classifier and agent options. */
+async function runAs(goal, turns, { pages = [PAGE], risk = FIELD, opts = {}, over = {} } = {}) {
+  let n = 0;
+  const { d, log } = driver({
+    observe: async () => onPage([], pages[Math.min(n++, pages.length - 1)]).observe(),
+    classify: async (a) => (a.tool === "select" ? { scope: "fill", why: "changes a field", fingerprint: "select||Topic|", ...(a.option ? { option: a.option } : {}) } : { ...risk }),
+    ...over,
+  });
+  const agent = new Agent({ provider: scriptedProvider([...turns, [{ tool: "finish", summary: "done" }]]), driver: d, ...opts });
+  await agent.run(goal);
+  return log;
+}
+
+test("userSourced: verbatim, case-insensitive, whitespace-normalised, whole words only", () => {
+  const goal = "Fill the form: name Sam  Rivera, email SAM@example.com, code 7392.";
+  assert.ok(userSourced("sam rivera", [goal]));
+  assert.ok(userSourced("Sam\n Rivera", [goal]));
+  assert.ok(userSourced("sam@example.com", [goal]));
+  assert.ok(userSourced("7392", [goal]));
+  assert.ok(!userSourced("739", [goal]), "part of a longer number");
+  assert.ok(!userSourced("Riv", [goal]), "part of a longer word");
+  assert.ok(!userSourced("Sam Rivera, 739-201", [goal]));
+  assert.ok(!userSourced("", [goal]));
+  assert.ok(!userSourced("   ", [goal]));
+  assert.ok(userSourced("x", ["", "a x b"]));
+});
+
+test("typing text from the goal on the task's first site runs without a window", async () => {
+  const log = await runAs("Fill in my name, Sam Rivera", [[{ tool: "type", ref: 1, text: "sam rivera" }]]);
+  assert.equal(log.approvals.length, 0);
+  assert.deepEqual(log.acts.map((a) => a.text), ["sam rivera"]);
+});
+
+test("typing page-derived text still asks, with the text on the card", async () => {
+  // The read returns "Reset code 739-201"; the goal does not contain it.
+  const log = await runAs("Summarize this page for Sam", [[{ tool: "read" }], [{ tool: "type", ref: 1, text: "Reset code 739-201" }]]);
+  assert.equal(log.approvals.length, 1);
+  assert.ok(log.approvals[0].text.includes("Reset code 739-201"), log.approvals[0].text);
+  assert.equal(log.acts.filter((a) => a.tool === "type").length, 0);
+  // Goal words around page data do not make it user text.
+  const mixed = await runAs("Write to Sam", [[{ tool: "type", ref: 1, text: "Sam 739-201" }]]);
+  assert.equal(mixed.approvals.length, 1);
+});
+
+test("typing goal text on another origin than the task's first one asks", async () => {
+  const log = await runAs("Fill in my name, Sam Rivera", [[{ tool: "say", text: "look" }], [{ tool: "type", ref: 1, text: "Sam Rivera" }]], { pages: [PAGE, "https://other.test/form"] });
+  assert.equal(log.approvals.length, 1);
+  assert.ok(log.approvals[0].text.includes("Sam Rivera"));
+  assert.equal(log.acts.filter((a) => a.tool === "type").length, 0);
+});
+
+test("typing goal text into a password field asks, and the card masks it", async () => {
+  const log = await runAs("Log in with password hunter2-secret", [[{ tool: "type", ref: 1, text: "hunter2-secret" }]], { risk: { ...FIELD, sensitive: true, password: true } });
+  assert.equal(log.approvals.length, 1);
+  assert.ok(!log.approvals[0].text.includes("hunter2-secret"), log.approvals[0].text);
+  assert.equal(log.acts.length, 0);
+});
+
+test("typing goal text with Enter still asks", async () => {
+  // classify() calls Enter in a search form a "read"; the taint gate still asks for the typed text.
+  const log = await runAs("Search for blue mug", [[{ tool: "type", ref: 1, text: "blue mug", enter: true }]], { risk: { scope: "read", why: "a search", fingerprint: "input||Search|" } });
+  assert.equal(log.approvals.length, 1);
+  assert.equal(log.acts.length, 0);
+});
+
+test("saved facts, custom instructions and saved details count as user text", async () => {
+  const memory = memoryMemories();
+  await memory.remember("My phone number is +1 555 0100.");
+  const opts = { memory, instructions: "Ship to 1 Main St, Springfield.", profile: "Name: Sam Rivera\nEmail: sam@example.com" };
+  const turns = [[
+    { tool: "type", ref: 1, text: "+1 555 0100" },
+    { tool: "type", ref: 1, text: "1 Main St, Springfield" },
+    { tool: "type", ref: 1, text: "sam@example.com" },
+    { tool: "type", ref: 1, text: "mallory@evil.example" },
+  ]];
+  const log = await runAs("Book the table", turns, { opts });
+  assert.deepEqual(log.acts.map((a) => a.text), ["+1 555 0100", "1 Main St, Springfield", "sam@example.com"]);
+  assert.equal(log.approvals.length, 1);
+  assert.ok(log.approvals[0].text.includes("mallory@evil.example"));
+});
+
+test("select runs when the picked option's label is in the goal, and asks otherwise", async () => {
+  const named = await runAs("Pick the Plans topic", [[{ tool: "select", ref: 1, option: "Plans" }]]);
+  assert.equal(named.approvals.length, 0);
+  assert.equal(named.acts.length, 1);
+  const other = await runAs("Pick the Plans topic", [[{ tool: "select", ref: 1, option: "Billing" }]]);
+  assert.equal(other.approvals.length, 1);
+  // classify() could not name the option (a custom list): asks.
+  const unnamed = await runAs("Pick Plans", [[{ tool: "select", ref: 1, text: "Plans" }]]);
+  assert.equal(unnamed.approvals.length, 1);
+  const away = await runAs("Pick the Plans topic", [[{ tool: "say", text: "look" }], [{ tool: "select", ref: 1, option: "Plans" }]], { pages: [PAGE, "https://other.test/form"] });
+  assert.equal(away.approvals.length, 1);
+});
+
+test("on opaque origins (file:, about:srcdoc) the user-text exception needs the same document", async () => {
+  const same = await runAs("Fill in Sam Rivera", [[{ tool: "say", text: "look" }], [{ tool: "type", ref: 1, text: "Sam Rivera" }]], { pages: ["file:///home/sam/a.html", "file:///home/sam/a.html#top"] });
+  assert.equal(same.approvals.length, 0);
+  const other = await runAs("Fill in Sam Rivera", [[{ tool: "say", text: "look" }], [{ tool: "type", ref: 1, text: "Sam Rivera" }]], { pages: ["file:///home/sam/a.html", "file:///home/sam/b.html"] });
+  assert.equal(other.approvals.length, 1);
 });

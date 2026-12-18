@@ -44,6 +44,8 @@ export interface MountOptions {
   speak?: boolean;
   capMinor?: number;
   instructions?: string;
+  /** The user's saved details, one "Label: value" per line. */
+  profile?: string;
   /** Open the command bar at once. Default true. */
   openBar?: boolean;
   /** Accept synthetic clicks on Approve. Only for demos that drive the page from script. */
@@ -107,7 +109,7 @@ export function mountFoxdive(target: Document | HTMLIFrameElement, o: MountOptio
     async run(goal) {
       agent?.stop("A new goal started");
       const provider = o.provider ?? scriptedProvider(o.script ?? [[{ tool: "say", text: "I have no script for this demo." }, { tool: "finish", summary: "Nothing to do." }]], o.scriptOptions);
-      agent = new Agent({ provider, driver, trail: await trail, capMinor: o.capMinor, instructions: o.instructions, onEvent: o.onEvent });
+      agent = new Agent({ provider, driver, trail: await trail, capMinor: o.capMinor, instructions: o.instructions, profile: o.profile, onEvent: o.onEvent });
       runtime.overlay.setGoal(goal);
       return agent.run(goal);
     },

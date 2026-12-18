@@ -36,7 +36,7 @@ Keys stay in the extension's storage. Requests go straight from your browser to 
 
 **Voice.** Hold the mic button to talk. In Chrome, Foxdive starts planning on your words while you are still talking (it only points and reads until you stop). In Firefox, the voice window turns speech into text with Whisper on your computer.
 
-**Memory.** Short custom instructions and saved facts, with a Reset button.
+**Memory.** Short custom instructions, saved facts and your details (name, email, address), with a Reset button. Foxdive types text you wrote into fields on the site a task started on without asking; anything it would type from page text asks first.
 
 Open source (MIT): https://github.com/itsryanarmani/foxdive
 

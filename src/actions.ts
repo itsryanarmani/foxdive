@@ -42,6 +42,13 @@ export function resolve(p: Perceiver, a: Action): { el: Element; info?: El } | {
 }
 
 /** A short stable description of an element, bound into approvals. */
+/** The <option> a select action picks: exact label or value first, then the first label that contains it. Classify and act share this. */
+export function pickOption(el: HTMLSelectElement, want: string): HTMLOptionElement | undefined {
+  const w = want.toLowerCase().trim();
+  const opts = [...el.options];
+  return opts.find((x) => x.text.trim().toLowerCase() === w || x.value.toLowerCase() === w) ?? opts.find((x) => x.text.toLowerCase().includes(w));
+}
+
 export function fingerprint(el: Element): string {
   const form = (el as HTMLButtonElement).form ?? el.closest("form");
   const name = (el.getAttribute("aria-label") || (el as HTMLElement).innerText || (el as HTMLInputElement).value || "").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -288,9 +295,8 @@ export async function act(doc: Document, p: Perceiver, a: Action, opts: ActOptio
     case "select": {
       const want = (a.option ?? a.text ?? "").toLowerCase().trim();
       if (el instanceof win.HTMLSelectElement) {
-        const opts = [...el.options];
-        const o = opts.find((x) => x.text.trim().toLowerCase() === want || x.value.toLowerCase() === want) ?? opts.find((x) => x.text.toLowerCase().includes(want));
-        if (!o) return { ok: false, note: `No option "${a.option ?? a.text}". Options: ${opts.map((x) => x.text.trim()).join(", ")}` };
+        const o = pickOption(el, want);
+        if (!o) return { ok: false, note: `No option "${a.option ?? a.text}". Options: ${[...el.options].map((x) => x.text.trim()).join(", ")}` };
         el.value = o.value;
         el.dispatchEvent(new win.Event("input", { bubbles: true }));
         el.dispatchEvent(new win.Event("change", { bubbles: true }));

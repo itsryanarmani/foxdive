@@ -10,10 +10,11 @@ for (const [k, v] of Object.entries(b.core)) core.push(`| ${names[k] ?? k} | ${v
 const flow = (rows, model) => {
   const head = model
     ? ["| Model · goal | Success | First token | First action | Total | Steps | Denied approvals |", "|---|---|---|---|---|---|---|"]
-    : ["| Task | Success | First action | Steps/s | Perceive per step | Act per step | Total |", "|---|---|---|---|---|---|---|"];
+    : ["| Task | Success | Windows | First action | Steps/s | Perceive per step | Act per step | Total |", "|---|---|---|---|---|---|---|---|"];
+  const tag = model && b.models.carriedFrom ? ` *(${b.models.label}, run of ${String(b.models.carriedFrom).slice(0, 10)})*` : "";
   return [...head, ...rows.map((s) => model
-    ? `| ${s.name} | ${s.success}/${s.runs} | ${ms(s.firstTokenMs.median)} | ${ms(s.firstActionMs.median)} | ${ms(s.totalMs.median)} | ${s.steps} | ${s.deniedApprovals} |`
-    : `| ${s.name} | ${s.success}/${s.runs} | ${ms(s.firstActionMs.median)} | ${s.stepsPerSecond.median} | ${ms(s.perceiveMs.median)} | ${ms(s.actMs.median)} | ${ms(s.totalMs.median)} |`)];
+    ? `| ${s.name}${tag} | ${s.success}/${s.runs} | ${ms(s.firstTokenMs.median)} | ${ms(s.firstActionMs.median)} | ${ms(s.totalMs.median)} | ${s.steps} | ${s.deniedApprovals} |`
+    : `| ${s.name} | ${s.success}/${s.runs} | ${s.windows ?? "—"} | ${ms(s.firstActionMs.median)} | ${s.stepsPerSecond.median} | ${ms(s.perceiveMs.median)} | ${ms(s.actMs.median)} | ${ms(s.totalMs.median)} |`)];
 };
 const m = b.machine;
 const meta = `Last run: **${b.date.slice(0, 16).replace("T", " ")} UTC**, on ${m.cpus} × ${m.cpu} (${m.memGB} GB, ${m.platform}, Node ${m.node}), ${b.browser}, headless. Medians.`;

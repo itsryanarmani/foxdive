@@ -96,6 +96,7 @@ function bind() {
   $("speak").addEventListener("change", async (e) => { s = await saveSettings({ speak: (e.target as HTMLInputElement).checked }); });
   $("speculate").addEventListener("change", async (e) => { s = await saveSettings({ speculate: (e.target as HTMLInputElement).checked }); });
   $("instructions").addEventListener("change", async (e) => { s = await saveSettings({ instructions: (e.target as HTMLTextAreaElement).value.slice(0, 1500) }); });
+  $("profile").addEventListener("change", async (e) => { s = await saveSettings({ profile: (e.target as HTMLTextAreaElement).value.slice(0, 1500) }); });
   $("mic").addEventListener("click", () => void (api.windows ? api.windows.create({ url: api.runtime.getURL("voice.html"), type: "popup", width: 420, height: 300 }) : api.tabs.create({ url: api.runtime.getURL("voice.html") })));
   $("test").addEventListener("click", testModel);
   $("addFact").addEventListener("submit", async (e) => {
@@ -107,10 +108,11 @@ function bind() {
     void showFacts();
   });
   $("reset").addEventListener("click", async () => {
-    if (!confirm("Delete all saved facts and the custom instructions?")) return;
+    if (!confirm("Delete all saved facts, your details and the custom instructions?")) return;
     await api.runtime.sendMessage({ op: "memory-reset" });
-    s = await saveSettings({ instructions: "" });
+    s = await saveSettings({ instructions: "", profile: "" });
     $<HTMLTextAreaElement>("instructions").value = "";
+    $<HTMLTextAreaElement>("profile").value = "";
     void showFacts();
   });
   $("verify").addEventListener("click", () => void showLog(true));
@@ -194,6 +196,7 @@ async function showLog(verify = false) {
   $<HTMLInputElement>("speak").checked = s.speak;
   $<HTMLInputElement>("speculate").checked = s.speculate;
   $<HTMLTextAreaElement>("instructions").value = s.instructions;
+  $<HTMLTextAreaElement>("profile").value = s.profile;
   bind();
   tabTo(location.hash.slice(1) || "model");
 })();

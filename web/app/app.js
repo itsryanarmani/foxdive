@@ -978,6 +978,11 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
     const el2 = p.element(best.ref);
     return el2 ? { el: el2, info: best } : { error: `The element "${a.name}" went away.`, stale: true };
   }
+  function pickOption(el2, want) {
+    const w = want.toLowerCase().trim();
+    const opts = [...el2.options];
+    return opts.find((x) => x.text.trim().toLowerCase() === w || x.value.toLowerCase() === w) ?? opts.find((x) => x.text.toLowerCase().includes(w));
+  }
   function fingerprint(el2) {
     const form = el2.form ?? el2.closest("form");
     const name = (el2.getAttribute("aria-label") || el2.innerText || el2.value || "").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -1200,9 +1205,8 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
       case "select": {
         const want = (a.option ?? a.text ?? "").toLowerCase().trim();
         if (el2 instanceof win.HTMLSelectElement) {
-          const opts2 = [...el2.options];
-          const o = opts2.find((x) => x.text.trim().toLowerCase() === want || x.value.toLowerCase() === want) ?? opts2.find((x) => x.text.toLowerCase().includes(want));
-          if (!o) return { ok: false, note: `No option "${a.option ?? a.text}". Options: ${opts2.map((x) => x.text.trim()).join(", ")}` };
+          const o = pickOption(el2, want);
+          if (!o) return { ok: false, note: `No option "${a.option ?? a.text}". Options: ${[...el2.options].map((x) => x.text.trim()).join(", ")}` };
           el2.value = o.value;
           el2.dispatchEvent(new win.Event("input", { bubbles: true }));
           el2.dispatchEvent(new win.Event("change", { bubbles: true }));
@@ -1347,10 +1351,15 @@ ${s.context.map((c) => `  ${c}`).join("\n")}
     const leaves = a.tool === "click" || entersForm ? leavesTo(el2, form, win) : void 0;
     const where = leaves ? { leaves } : {};
     const sensitive2 = input.type === "password" || /^cc-|one-time-code/.test(input.autocomplete ?? "") || SECRET.test(`${input.name ?? ""} ${input.id ?? ""} ${el2.getAttribute("aria-label") ?? ""} ${input.labels?.[0]?.innerText ?? ""}`);
-    if (a.tool === "type" && !a.enter) return { scope: "fill", why: "types into a field", fingerprint: fp, ...sensitive2 ? { sensitive: sensitive2 } : {} };
+    const password = el2 instanceof win.HTMLInputElement && (input.type === "password" || /\b(current|new)-password\b/.test(input.autocomplete ?? ""));
+    if (a.tool === "type" && !a.enter) return { scope: "fill", why: "types into a field", fingerprint: fp, ...sensitive2 ? { sensitive: sensitive2 } : {}, ...password ? { password } : {} };
     if ((a.tool === "press" || a.tool === "type") && isTextbox(el2)) {
       const text = a.tool === "type" ? a.text ?? "" : textOf2(el2);
       return { scope: "send", why: "presses Enter in a message box, which sends it", fields: [{ name: label.slice(0, 40) || "Message", value: text }], target, fingerprint: fp, ...bound };
+    }
+    if (a.tool === "select" && el2 instanceof win.HTMLSelectElement) {
+      const o = pickOption(el2, a.option ?? a.text ?? "");
+      return { scope: "fill", why: "changes a field", fingerprint: fp, ...o ? { option: o.text.replace(/\s+/g, " ").trim() } : {} };
     }
     if (a.tool === "select" || a.tool === "drag") return { scope: "fill", why: "changes a field", fingerprint: fp };
     const danger = risky(label);
@@ -1672,6 +1681,8 @@ Then, on the next page, {"tool":"finish","summary":"Logged in as kim."}`;
     const extra = [];
     if (p.instructions?.trim()) extra.push(`User's custom instructions:
 ${p.instructions.trim().slice(0, 1500)}`);
+    if (p.profile?.trim()) extra.push(`User's saved details (use them to fill forms):
+${p.profile.trim().slice(0, 1500)}`);
     if (p.facts?.length) extra.push(`Saved facts about the user:
 ${p.facts.map((f) => `- ${f}`).join("\n")}`);
     return [
@@ -1730,8 +1741,12 @@ Next actions:` };
     tainted = false;
     /** Origin of the page the task first looked at. Clicks on other origins ask while tainted. */
     firstOrigin = null;
+    /** The site the task started on, for the user-text exception: the origin, or for an opaque origin (file:, about:srcdoc) the URL without its hash. */
+    firstSite = null;
     /** The page as last seen: its URL and the full hrefs of its links. */
     page = { url: "", links: [] };
+    /** Text the user wrote: the goal, custom instructions, saved details and saved facts. */
+    userText = [];
     safety;
     goal = "";
     now() {
@@ -1815,18 +1830,22 @@ Next actions:` };
       let emptyTurns = 0;
       this.tainted = false;
       this.firstOrigin = null;
+      this.firstSite = null;
       this.page = { url: "", links: [] };
+      this.userText = [goal];
       void o.trail?.add("user.goal", { goal, provider: o.provider.id });
       this.setState("thinking");
       try {
         const facts = await o.memory?.recall(goal).catch(() => []) ?? [];
+        const saved = await o.memory?.list().catch(() => []) ?? [];
+        this.userText = [goal, o.instructions ?? "", o.profile ?? "", ...facts, ...saved.map((f) => f.text)];
         let tp = this.now();
         let seen = await o.driver.observe(true);
         this.look(seen.obs);
         timings.perceiveMs.push(this.now() - tp);
         this.emit({ type: "observe", obs: seen.obs });
         this.logShield(seen.shield);
-        const first = firstMessages({ goal, page: seen.obs.text, tabs: seen.tabs, instructions: o.instructions, facts });
+        const first = firstMessages({ goal, page: seen.obs.text, tabs: seen.tabs, instructions: o.instructions, profile: o.profile, facts });
         let messages = [...first];
         const history = [];
         for (; turns < maxTurns && steps < maxSteps; turns++) {
@@ -1934,7 +1953,7 @@ Next actions:` };
           if (messages.length > 9) {
             const full = await o.driver.observe(true);
             this.look(full.obs);
-            messages = [...firstMessages({ goal, page: full.obs.text, tabs: full.tabs, instructions: o.instructions, facts })];
+            messages = [...firstMessages({ goal, page: full.obs.text, tabs: full.tabs, instructions: o.instructions, profile: o.profile, facts })];
             messages.push({ role: "assistant", content: "(earlier steps)" }, nextUserMessage(history.slice(-12), "Page is above.", full.tabs));
           } else {
             messages.push({ role: "assistant", content: reply.trim().slice(0, 2e3) || "(no reply)" });
@@ -1970,6 +1989,7 @@ Next actions:` };
       const links = obs.kind === "same" ? url === this.page.url ? this.page.links : [] : snap?.links ?? [];
       this.page = { url, links };
       if (this.firstOrigin === null) this.firstOrigin = originOf(url);
+      if (this.firstSite === null) this.firstSite = siteOf2(url);
       this.tainted = true;
     }
     logShield(s) {
@@ -2095,9 +2115,19 @@ ${r.data}` : ""}`);
       for (const u of goalURLs(this.goal)) if (normURL(u) === want) return true;
       return false;
     }
-    /** While tainted: typing, picking, dragging, clicks that leave the site and clicks on another site than the first one ask first. */
+    /**
+     * While tainted: typing, picking, dragging, clicks that leave the site and clicks on another site than the first one ask first.
+     * Except typing (no Enter) and picking text the user wrote, on the first site, outside password fields: see userSourced().
+     */
     taintRisk(a, r) {
       if (!this.tainted || r.scope !== "read" && r.scope !== "fill") return r;
+      const home = !!this.firstSite && siteOf2(this.page.url) === this.firstSite;
+      if (a.tool === "type" && !a.enter && r.scope === "fill" && !r.password && home && userSourced(a.text ?? "", this.userText)) {
+        return { ...r, why: "types text you wrote (goal, memory or saved details) on the site the task started on" };
+      }
+      if (a.tool === "select" && r.scope === "fill" && r.option && home && userSourced(r.option, this.userText)) {
+        return { ...r, why: "picks an option named in your goal, memory or saved details on the site the task started on" };
+      }
       if (a.tool === "type") return { ...r, scope: "send", why: "types text the model chose after seeing page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
       if (a.tool === "select") return { ...r, scope: "send", why: "picks an option the model chose after seeing page data", fields: [{ name: "Option", value: a.option ?? a.text ?? "" }] };
       if (a.tool === "drag") return { ...r, scope: "send", why: "drags an element after seeing page data", fields: [{ name: "Drop on", value: `[${a.to ?? "?"}]` }] };
@@ -2109,6 +2139,27 @@ ${r.data}` : ""}`);
       return r;
     }
   };
+  var norm = (t) => t.toLowerCase().replace(/\s+/g, " ").trim();
+  var WORDCHAR = /[\p{L}\p{N}]/u;
+  function userSourced(text, sources) {
+    const want = norm(text);
+    if (!want) return false;
+    const cutStart = WORDCHAR.test(want[0] ?? "");
+    const cutEnd = WORDCHAR.test(want.at(-1) ?? "");
+    for (const src of sources) {
+      const s = norm(src);
+      for (let i = s.indexOf(want); i !== -1; i = s.indexOf(want, i + 1)) {
+        const okStart = !cutStart || !WORDCHAR.test(s[i - 1] ?? " ");
+        const okEnd = !cutEnd || !WORDCHAR.test(s[i + want.length] ?? " ");
+        if (okStart && okEnd) return true;
+      }
+    }
+    return false;
+  }
+  function siteOf2(url) {
+    const o = originOf(url);
+    return o && o !== "null" ? o : url.replace(/#.*$/, "");
+  }
   function originOf(url) {
     try {
       return new URL(url).origin;
@@ -2352,10 +2403,10 @@ ${JSON.stringify(r)}`),
     for (let i = 0; i < vector.length; i++)
       sum += vector[i] * vector[i];
     const out = new Float32Array(vector.length);
-    const norm2 = Math.sqrt(sum);
-    if (norm2 > 0)
+    const norm3 = Math.sqrt(sum);
+    if (norm3 > 0)
       for (let i = 0; i < vector.length; i++)
-        out[i] = vector[i] / norm2;
+        out[i] = vector[i] / norm3;
     return out;
   }
   function dot(a, b) {
@@ -5015,7 +5066,7 @@ ${text}
   ];
 
   // src/speculate.ts
-  var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+  var norm2 = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
   var Speculator = class {
     constructor(o) {
       this.o = o;
@@ -5027,15 +5078,15 @@ ${text}
     /** A partial transcript. */
     partial(text) {
       clearTimeout(this.timer);
-      const n = norm(text);
-      if (this.run && !n.startsWith(norm(this.goal))) this.cancel();
-      if (this.run && n === norm(this.goal)) return;
+      const n = norm2(text);
+      if (this.run && !n.startsWith(norm2(this.goal))) this.cancel();
+      if (this.run && n === norm2(this.goal)) return;
       this.timer = setTimeout(() => this.begin(text), this.o.stableMs ?? 350);
     }
     begin(text) {
-      const n = norm(text);
+      const n = norm2(text);
       if (n.split(" ").length < (this.o.minWords ?? 3)) return;
-      if (this.run && n === norm(this.goal)) return;
+      if (this.run && n === norm2(this.goal)) return;
       if (this.run) {
         this.cancel();
         this.o.onEvent?.({ type: "restart", goal: text });
@@ -5048,7 +5099,7 @@ ${text}
     /** The final transcript. Resolves which way it went. */
     final(text) {
       clearTimeout(this.timer);
-      if (this.run && norm(text) === norm(this.goal)) {
+      if (this.run && norm2(text) === norm2(this.goal)) {
         this.run.release();
         this.o.onEvent?.({ type: "commit", goal: text });
         this.run = null;

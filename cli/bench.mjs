@@ -31,6 +31,7 @@ const stats = (a) => ({ n: a.length, median: r1(median(a)), p95: r1(p95(a)), min
 
 const args = process.argv.slice(2);
 const quick = args.includes("--quick");
+const outFile = resolve(process.cwd(), args.includes("--out") ? args[args.indexOf("--out") + 1] : "artifacts/bench.json");
 const out = {
   date: new Date().toISOString(),
   machine: { cpus: cpus().length, cpu: cpus()[0]?.model, memGB: Math.round(totalmem() / 2 ** 30), node: process.version, platform: process.platform },
@@ -144,7 +145,7 @@ async function extension(runs) {
       await page.goto(`${server.url}/${run.page}?b=${++n}`);
       await page.evaluate(() => sessionStorage.clear());
       await page.reload();
-      await settings({ speed: "instant", capMinor: 5000, speculate: false, ...run.settings });
+      await settings({ speed: "instant", capMinor: 5000, speculate: false, profile: "", ...run.settings });
       const tabId = await ext({ op: "tab-id", url: page.url() });
       await page.bringToFront();
       const t0 = Date.now();
@@ -152,6 +153,7 @@ async function extension(runs) {
       let s;
       let approvals = 0;
       let denials = 0;
+      let windows = 0;
       const answered = new Set();
       const deadline = Date.now() + (run.timeoutMs ?? 30_000);
       for (;;) {
@@ -165,6 +167,7 @@ async function extension(runs) {
           const text = await pop.evaluate(() => document.body.dataset.ready === "true" && document.querySelector("main").innerText).catch(() => "");
           if (text) {
             answered.add(pop.url());
+            windows++;
             const fill = /types text|picks an option|drags an element/.test(text);
             const yes = fill || !!run.approve;
             await sleep(650);
@@ -182,7 +185,7 @@ async function extension(runs) {
       const detail = run.detail ? await run.detail(page).catch((e) => String(e)) : undefined;
       results.push({
         name: run.name, provider: run.settings.preset, model: run.model ?? null, success, agentOk: s.result.ok, summary: s.result.summary?.slice(0, 160),
-        steps: s.result.steps, turns: s.result.turns, approvals, denials, wallMs: wall, detail,
+        steps: s.result.steps, turns: s.result.turns, approvals, denials, windows, wallMs: wall, detail,
         firstTokenMs: r1(t.firstTokenMs), firstActionMs: r1(t.firstActionMs), totalMs: r1(t.totalMs),
         perceiveMs: t.perceiveMs?.map(r1), actMs: t.actMs?.map(r1), modelMs: r1(t.modelMs),
         stepsPerSecond: t.totalMs ? r1((s.result.steps / t.totalMs) * 1000) : null,
@@ -211,11 +214,34 @@ const filled = (page) => page.evaluate(() => document.getElementById("cname").va
 // Exactly one blue mug, nothing else, no order.
 const carted = (page) => page.evaluate(() => sessionStorage.cart === JSON.stringify([["Blue mug", 12]]) && location.pathname.endsWith("shop.html"));
 
+// The shop's name, email and address come from the saved details (Settings), the form's values from the
+// goal: typing them runs without a window. The search (Enter), the card number and the payment still ask.
+const PROFILE = "Name: Sam Rivera\nEmail: sam@example.com\nAddress: 1 Main St";
 const scriptedRuns = [
-  { name: "shop: search, add, checkout, pay (1 approval)", page: "shop.html", goal: "Buy the blue mug", settings: { preset: "scripted", script: JSON.stringify(SHOP_SCRIPT) }, repeat: quick ? 2 : 5, check: ordered, approve: true },
-  { name: "contact form: fill 4 fields, no send", page: "contact.html", goal: "Fill the contact form", settings: { preset: "scripted", script: JSON.stringify(FORM_SCRIPT) }, repeat: quick ? 2 : 5, check: filled },
+  { name: "shop: search, add, checkout, pay", page: "shop.html", goal: "Buy the blue mug", settings: { preset: "scripted", script: JSON.stringify(SHOP_SCRIPT), profile: PROFILE }, repeat: quick ? 2 : 5, check: ordered, approve: true },
+  { name: "contact form: fill 4 fields, no send", page: "contact.html", goal: "Fill the contact form: name Sam, email sam@example.com, topic Plans, message Hi there. Do not send it.", settings: { preset: "scripted", script: JSON.stringify(FORM_SCRIPT) }, repeat: quick ? 2 : 5, check: filled },
   { name: "inbox (400 rows): 3 checks + archive", page: "big.html", goal: "Archive message 7", settings: { preset: "scripted", script: JSON.stringify(INBOX_SCRIPT) }, repeat: quick ? 2 : 5 },
 ];
+
+/**
+ * No model ran this time: keep the model rows of the previous bench file, marked as carried
+ * over (with --carry-label, e.g. "pre-round-2"), instead of dropping them.
+ */
+function carried() {
+  const label = args.includes("--carry-label") ? args[args.indexOf("--carry-label") + 1] : null;
+  try {
+    const prev = JSON.parse(readFileSync(outFile, "utf8")).models;
+    if (!prev) return null;
+    const keep = { ...prev, carriedFrom: prev.carriedFrom ?? prev.runs?.[0]?.date ?? prevDate(), label: label ?? prev.label ?? "carried over" };
+    out.notes.push(`No model ran; the model rows are carried over from the run of ${keep.carriedFrom} (${keep.label}).`);
+    return keep;
+  } catch {
+    return null;
+  }
+}
+function prevDate() {
+  try { return JSON.parse(readFileSync(outFile, "utf8")).date; } catch { return null; }
+}
 
 // Real models: only what is configured.
 const MODEL_GOALS = [
@@ -254,6 +280,7 @@ function summarize(rows) {
     stepsPerSecond: stats(rs.map((r) => r.stepsPerSecond).filter((x) => x !== null)),
     steps: median(rs.map((r) => r.steps ?? 0)),
     deniedApprovals: rs.reduce((n, r) => n + (r.denials ?? 0), 0),
+    windows: median(rs.map((r) => r.windows ?? 0)),
   }));
 }
 
@@ -268,11 +295,11 @@ try {
     console.log(`bench: ${models.length} real-model runs…`);
     const real = await extension(models);
     out.models = { summary: summarize(real), runs: real };
-  } else out.models = null;
+  } else out.models = carried();
 } finally {
   await server.close();
 }
-const file = resolve(process.cwd(), args.includes("--out") ? args[args.indexOf("--out") + 1] : "artifacts/bench.json");
+const file = outFile;
 mkdirSync(dirname(file), { recursive: true });
 writeFileSync(file, `${JSON.stringify(out, null, 2)}\n`);
 for (const [k, v] of Object.entries(out.core)) console.log(`core ${k}: ${v.elements} elements, snapshot median ${v.snapshotMs.median} ms, diff ${v.diffObserveMs.median} ms, shield ${v.shieldScanMs.median} ms`);

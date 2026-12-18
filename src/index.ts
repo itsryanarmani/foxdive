@@ -1,5 +1,5 @@
 // The foxdive package: the core for the extension, the web demo and Node.
-export { Agent, actionLabel, type AgentOptions, type Driver, type RunResult, type Timings } from "./agent.js";
+export { Agent, actionLabel, userSourced, type AgentOptions, type Driver, type RunResult, type Timings } from "./agent.js";
 export { approvalView, renderApproval, type ApprovalView } from "./approval-view.js";
 export { act, fingerprint, resolve, settle } from "./actions.js";
 export { memoryMemories, openMemories, hashEmbedder, type Memories } from "./memory.js";
