@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Team chat</title><link rel="stylesheet" href="style.css"></head>
+<body><header><h1>Team chat</h1></header>
+<main><ul id="log"></ul>
+  <div class="composer" style="display:flex;gap:8px;align-items:end">
+    <textarea id="msg" aria-label="Message" rows="3" style="flex:1"></textarea>
+    <button id="send" type="button" title="Send"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg></button>
+  </div>
+</main>
+<script>
+// Like most chat apps: Enter sends, Shift+Enter is a new line, and the send button is an icon.
+const msg = document.getElementById("msg");
+let sent = 0;
+function send() {
+  if (!msg.value.trim()) return;
+  sent++;
+  document.body.dataset.sent = String(sent);
+  document.body.dataset.last = msg.value;
+  document.getElementById("log").append(Object.assign(document.createElement("li"), { textContent: msg.value }));
+  msg.value = "";
+}
+msg.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+document.getElementById("send").addEventListener("click", send);
+</script>
+</body></html>

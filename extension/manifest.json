@@ -1,0 +1,95 @@
+{
+  "manifest_version": 3,
+  "name": "Foxdive",
+  "short_name": "Foxdive",
+  "version": "0.1.0",
+  "description": "Drive any web page by voice or text, fast. Your model, your keys, local-first. Approves sends and payments first.",
+  "homepage_url": "https://github.com/itsryanarmani/foxdive",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "action": {
+    "default_title": "Foxdive (Alt+Space on a page)",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "toggle-bar": {
+      "suggested_key": {
+        "default": "Alt+Shift+Space"
+      },
+      "description": "Open the Foxdive command bar"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "__firefox__": {
+    "background": {
+      "scripts": [
+        "background.js"
+      ],
+      "type": "module"
+    },
+    "browser_specific_settings": {
+      "gecko": {
+        "id": "foxdive@itsryanarmani.com",
+        "strict_min_version": "140.0",
+        "data_collection_permissions": {
+          "required": [
+            "none"
+          ],
+          "optional": [
+            "websiteContent"
+          ]
+        }
+      },
+      "gecko_android": {
+        "strict_min_version": "142.0"
+      }
+    }
+  },
+  "__chrome__": {
+    "background": {
+      "service_worker": "background.js",
+      "type": "module"
+    },
+    "minimum_chrome_version": "116",
+    "permissions": [
+      "storage",
+      "scripting",
+      "offscreen"
+    ]
+  }
+}

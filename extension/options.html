@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Foxdive settings</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<header class="top">
+  <img src="icons/icon-48.png" alt="" width="32" height="32">
+  <div><h1>Foxdive</h1><p class="muted">Drive the web at the speed of thought. Local-first, your model, your keys.</p></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="model" aria-selected="true">Model</button>
+    <button role="tab" data-tab="behavior">Behavior</button>
+    <button role="tab" data-tab="memory">Memory</button>
+    <button role="tab" data-tab="activity">Activity</button>
+  </nav>
+</header>
+<main>
+  <section id="model" class="panel">
+    <h2>Model speed</h2>
+    <p class="muted">Foxdive reads the page as text, so small, fast models work well. Requests go straight from this browser to the provider you pick. There is no Foxdive server.</p>
+    <div id="presets" class="presets"></div>
+    <div class="fields">
+      <label>API key <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Only for cloud presets"></label>
+      <label>Model <input id="modelName" spellcheck="false"></label>
+      <label>Base URL <input id="baseURL" spellcheck="false"></label>
+      <label id="scriptRow">Script (JSON turns) <textarea id="script" rows="6" spellcheck="false"></textarea></label>
+    </div>
+    <p id="hint" class="hint"></p>
+    <div class="row"><button id="test" type="button" class="btn">Test the model</button><span id="testOut" class="muted"></span></div>
+  </section>
+  <section id="behavior" class="panel" hidden>
+    <h2>Behavior</h2>
+    <label>Mouse speed
+      <select id="speed"><option value="slow">Slow — follow along</option><option value="normal">Normal</option><option value="fast">Fast</option><option value="instant">Instant — fastest</option></select>
+    </label>
+    <label>Spending cap per task (USD) <input id="cap" type="number" min="0" step="1"></label>
+    <label class="check"><input id="speak" type="checkbox"> Speak replies out loud (your browser's voices)</label>
+    <label class="check"><input id="speculate" type="checkbox"> Start planning while I talk (page changes still wait until I stop)</label>
+    <label>Custom instructions <textarea id="instructions" rows="5" maxlength="1500" placeholder="e.g. Prefer the cheapest shipping. My name is Sam."></textarea></label>
+    <p class="muted">Approvals: sending a form with your data, posting, and paying always show you the exact action first. Payments over the cap are refused. Esc Esc stops everything; moving your mouse pauses Foxdive.</p>
+    <p class="muted">Voice: in Chrome, the mic button on the page uses the browser's built-in speech recognition (Web Speech API), which may send audio to the browser vendor. The voice window below runs Whisper on this computer instead; the audio stays here.</p>
+    <p><button id="mic" type="button" class="btn">Open the voice window</button></p>
+  </section>
+  <section id="memory" class="panel" hidden>
+    <h2>Memory</h2>
+    <p class="muted">Saved facts help Foxdive with your goals. They stay in this browser.</p>
+    <form id="addFact" class="row"><input id="fact" placeholder="A fact, e.g. My usual shipping address is 1 Main St" maxlength="500"><button class="btn" type="submit">Save</button></form>
+    <ul id="facts" class="facts"></ul>
+    <label>Your details <textarea id="profile" rows="4" maxlength="1500" placeholder="One per line, e.g.&#10;Name: Sam Rivera&#10;Email: sam@example.com"></textarea></label>
+    <p class="muted">Foxdive shows these details to the model so it can fill forms, but typing them asks first: only text in your goal types without asking, on the site a task started on. Anything else it types after reading a page asks too. Passwords always ask, and so does every send or payment.</p>
+    <p><button id="reset" type="button" class="btn danger">Reset memory</button> <span class="muted">Deletes all facts, your details and the custom instructions.</span></p>
+  </section>
+  <section id="activity" class="panel" hidden>
+    <h2>Activity</h2>
+    <p class="muted">Every step is in a tamper-evident log (foxtrail): each entry is hash-chained and signed with a key this browser keeps.</p>
+    <div class="row"><button id="verify" type="button" class="btn">Verify the log</button><button id="export" type="button" class="btn">Export JSONL</button><span id="verifyOut" class="verdict"></span></div>
+    <table class="log"><thead><tr><th>#</th><th>Time</th><th>What</th><th>Details</th></tr></thead><tbody id="log"></tbody></table>
+  </section>
+</main>
+<script type="module" src="options.js"></script>
+</body>
+</html>

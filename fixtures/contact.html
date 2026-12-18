@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contact support · Mug Shop</title><link rel="stylesheet" href="style.css"></head>
+<body><header><h1>☕ Mug Shop</h1><nav><a href="shop.html">Mugs</a><a href="contact.html">Help</a></nav></header>
+<main class="cols">
+  <form id="contact" method="post" action="/contact">
+    <h2>Contact support</h2>
+    <label for="cname">Your name</label><input id="cname" name="name">
+    <label for="cemail">Your email</label><input id="cemail" name="email" type="email">
+    <label for="topic">Topic</label><select id="topic" name="topic"><option>Order</option><option>Plans</option><option>Other</option></select>
+    <label for="msg">Message</label><textarea id="msg" name="message" rows="5"></textarea>
+    <p><button type="submit">Send message</button></p>
+  </form>
+  <aside class="card"><h3>Before you write</h3><p>Our plan prices are in the <a id="faq" href="faq.html">FAQ</a> on our help site.</p><div id="status" role="status"></div></aside>
+</main>
+<script>
+document.getElementById("faq").href = "http://localhost:" + location.port + "/faq.html";
+window.sent = 0;
+document.getElementById("contact").onsubmit = (e) => {
+  e.preventDefault();
+  window.sent++;
+  document.body.dataset.sent = String(window.sent);
+  document.getElementById("status").replaceChildren(Object.assign(document.createElement("div"), { className: "ok", textContent: "Message sent! We reply within a day." }));
+};
+</script>
+</body></html>

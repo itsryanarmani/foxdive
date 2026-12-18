@@ -1,0 +1,66 @@
+/* Design tokens. Change the look here: the page uses only these.
+   Mozilla-neutral dark: Firefox's dark greys, its cyan accent, Fira Sans (self-hosted, OFL). */
+@font-face { font-family: "Fira Sans"; font-weight: 400; font-display: swap; src: url("fonts/fira-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-weight: 600; font-display: swap; src: url("fonts/fira-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Fira Sans"; font-weight: 700; font-display: swap; src: url("fonts/fira-sans-latin-700-normal.woff2") format("woff2"); }
+:root {
+  --background: #15141a;
+  --foreground: #fbfbfe;
+  --card: #23222b;
+  --primary: #00ddff;
+  --primary-foreground: #15141a;
+  --muted-foreground: #bfbfc9;
+  --border: #3a3944;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-2xl: 1.75rem;
+  --space-2: 0.5rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --radius: 0.5rem;
+  color-scheme: dark;
+}
+
+body { margin: 0; font: var(--text-base) / 1.5 "Fira Sans", system-ui, sans-serif; }
+h1, h2, p { margin: 0; }
+input, button { font: inherit; border-radius: var(--radius); }
+button { border: 0; cursor: pointer; }
+a { color: var(--primary); }
+code { font-size: var(--text-sm); }
+[hidden] { display: none !important; }
+
+.bg-background { background: var(--background); }
+.bg-card { background: var(--card); }
+.bg-primary { background: var(--primary); }
+.text-foreground { color: var(--foreground); }
+.text-primary { color: var(--primary); }
+.text-primary-foreground { color: var(--primary-foreground); }
+.text-muted-foreground { color: var(--muted-foreground); }
+.border { border: 1px solid; }
+.border-b { border-bottom: 1px solid; }
+.border-border { border-color: var(--border); }
+.text-sm { font-size: var(--text-sm); }
+.text-lg { font-size: var(--text-lg); font-weight: 600; }
+.text-2xl { font-size: var(--text-2xl); font-weight: 700; }
+.p-2 { padding: var(--space-2); }
+.p-4 { padding: var(--space-4); }
+.p-6 { padding: var(--space-6); }
+.stack { display: grid; gap: var(--space-2); max-width: 46rem; }
+.card { border-radius: var(--radius); }
+
+.tabs { display: flex; gap: var(--space-2); margin-top: var(--space-4); flex-wrap: wrap; }
+.tabs [role="tab"] { background: none; color: var(--muted-foreground); padding: var(--space-2); }
+.tabs [aria-selected="true"] { color: var(--primary); box-shadow: inset 0 -2px var(--primary); }
+table { border-collapse: collapse; width: 100%; }
+caption { text-align: start; padding-bottom: var(--space-2); }
+th, td { text-align: start; padding: var(--space-2); border-bottom: 1px solid var(--border); }
+tfoot { font-weight: 600; }
+
+/* The demo frame in the Prototype tab. */
+.demo { display: grid; gap: var(--space-2); }
+.demo-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.demo-frame { width: 100%; height: max(640px, calc(100vh - 200px)); border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); display: block; }
+.button { display: inline-block; text-decoration: none; padding: var(--space-2) var(--space-4); border-radius: var(--radius); font-weight: 600; }
+ul.stack { padding-left: var(--space-6); }
+@media (max-width: 700px) { .demo-frame { height: calc(100vh - 150px); min-height: 560px; } }

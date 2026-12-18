@@ -1,0 +1,93 @@
+{
+  "name": "foxdive",
+  "version": "0.1.0",
+  "description": "Skydive for the browser: drive any web page by voice or text, fast. DOM-first agent with a cursor buddy, streaming actions, approvals, a spending cap, an injection shield and a verifiable log. Firefox + Chrome extension, library and CLI.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Pooria Arab",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itsryanarmani/foxdive.git"
+  },
+  "homepage": "https://github.com/itsryanarmani/foxdive#readme",
+  "bugs": {
+    "url": "https://github.com/itsryanarmani/foxdive/issues"
+  },
+  "keywords": [
+    "browser-agent",
+    "ai-agent",
+    "firefox-extension",
+    "chrome-extension",
+    "voice",
+    "computer-use",
+    "skydive",
+    "local-first",
+    "ollama",
+    "webgpu",
+    "cursor",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "foxdive": "cli/foxdive.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/lib/index.d.ts",
+      "default": "./dist/lib/index.js"
+    },
+    "./web": {
+      "default": "./dist/web/foxdive.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/lib/index.d.ts",
+  "files": [
+    "dist/lib",
+    "dist/web",
+    "dist/extension",
+    "cli",
+    "fixtures",
+    "NOTICE.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/build-ext.mjs",
+    "build:ext": "node scripts/build-ext.mjs --zip",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "oxlint --deny-warnings --ignore-pattern \"web/app/**\" src extension cli e2e scripts fixtures tests web",
+    "lint:ext": "node scripts/lint-ext.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "npm run build && node e2e/run.mjs",
+    "bench": "npm run build && node cli/bench.mjs",
+    "icons": "node scripts/icons.mjs",
+    "source-archive": "node scripts/source-archive.mjs",
+    "ci:local": "npm run lint && npm run typecheck && npm run build && npm test && npm run build:ext && npm run lint:ext && npm run e2e && npm run e2e:web",
+    "prepublishOnly": "npm run build",
+    "build:web": "node web/build.mjs",
+    "e2e:web": "node web/build.mjs && node web/e2e.mjs",
+    "video:web": "node web/build.mjs && node web/video.mjs"
+  },
+  "dependencies": {
+    "foxgate": "^0.1.6",
+    "foxmemory": "^0.1.5",
+    "foxpaw": "^0.1.18",
+    "foxshield": "^0.1.7",
+    "foxtrail": "^0.1.4"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@types/node": "^26.6.12",
+    "addons-linter": "^10.18.0",
+    "create-foxkit": "^0.1.9",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "foxmind": "^0.1.6",
+    "foxvoice": "^0.1.3",
+    "oxlint": "^1.98.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "web-ext": "^10.10.0"
+  }
+}

@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Order placed · Mug Shop</title><link rel="stylesheet" href="style.css"></head>
+<body><header><h1>☕ Mug Shop</h1></header>
+<main><div class="ok" id="ok"></div><p><a href="shop.html">Back to the shop</a></p></main>
+<script>
+const o = JSON.parse(sessionStorage.order || "null");
+document.getElementById("ok").textContent = o ? "Order placed: " + o.cart.map((c) => c[0]).join(", ") + " for $" + o.total + ".00. A receipt goes to " + o.email + "." : "No order.";
+</script>
+</body></html>

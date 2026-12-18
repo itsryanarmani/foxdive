@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Foxdive — Skydive for the browser</title>
+    <link rel="icon" href="icon-48.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="bg-background text-foreground">
+    <header class="border-b border-border p-4">
+      <h1 class="text-2xl">Foxdive</h1>
+      <p class="text-muted-foreground text-sm">Speak or type a goal; a browser agent clicks, types and points on the page for you — fast, local-first, and it asks before it sends or pays.</p>
+      <div role="tablist" aria-label="Pages" class="tabs">
+        <button role="tab" id="tab-prototype" aria-controls="prototype">Prototype</button>
+        <button role="tab" id="tab-getting-started" aria-controls="getting-started">Getting started</button>
+        <button role="tab" id="tab-traces" aria-controls="traces">Traces</button>
+        <button role="tab" id="tab-cost" aria-controls="cost">Cost</button>
+      </div>
+    </header>
+
+    <main class="p-4">
+      <div role="tabpanel" id="prototype" aria-labelledby="tab-prototype" class="demo">
+        <div class="demo-bar">
+          <p class="text-muted-foreground text-sm">Pick a goal chip, or press Hold to talk. Moving your mouse over the page pauses Foxdive; Esc Esc stops it.</p>
+          <a id="fullscreen" class="button bg-primary text-primary-foreground" href="app/index.html" target="_blank" rel="noopener">Open full screen</a>
+        </div>
+        <iframe id="demo" class="demo-frame" src="app/index.html" title="Foxdive live demo" allow="microphone"></iframe>
+      </div>
+
+      <div role="tabpanel" id="getting-started" aria-labelledby="tab-getting-started" class="stack">
+        <h2 class="text-lg">What it is</h2>
+        <p>A live demo of Foxdive, an open-source (MIT) browser agent for Firefox and Chrome. It is "Skydive for the browser": you say what you want and it acts on the page while you watch. Foxdive reads the page as text (its buttons, links and fields), not as screenshots, so each step takes milliseconds, and small text models are enough.</p>
+        <p>This demo runs the real Foxdive code from the extension — the cursor buddy, the command bar, the planner loop, the page tools, the approval window (foxgate; drawn here as a window outside the site, as the extension opens a window of its own), the prompt-injection shield (foxshield) and the signed activity log (foxtrail) — on three made-up websites, in a simulated browser window.</p>
+
+        <h2 class="text-lg">Who it is for</h2>
+        <p>Anyone curious what a fast, local-first browser agent feels like, and people who build or review agents. We want to learn: does the cursor buddy make it clear what the agent is doing? Do the approval card and the pause-on-mouse-move feel like enough control? Is the speed noticeable?</p>
+
+        <h2 class="text-lg">How to open it</h2>
+        <ul class="stack">
+          <li>Open the <b>Prototype</b> tab, or <b>Open full screen</b>. It needs no account, no key and no network; it also works from a downloaded copy opened as a file.</li>
+          <li>Click a goal chip: <i>2 cheapest tickets → cart</i>, <i>Fill Sam's form, don't send</i> (the goal names every value, so the typing runs; approve or deny the send in the Foxdive window), <i>Summarise unread mail</i> (a phishing mail hides orders for AI agents), or <i>Where's my password setting?</i> (point-only).</li>
+          <li><b>Hold to talk</b>: with the Web Speech API (Chrome) it uses your microphone, which may send audio to the browser vendor; otherwise it plays a sample sentence word by word, and Foxdive starts pointing before the sentence ends.</li>
+          <li>Move your mouse over the page while it works: Foxdive pauses and shows Resume. Press Esc twice to stop.</li>
+          <li>Side panel: <b>Speed</b> (ms per step and steps per second, measured live in your browser), <b>Activity</b> (verify the log; Tamper shows verification fail), <b>Model input</b> (exactly what the planner received) and <b>Settings</b> (model presets).</li>
+          <li>On a phone the side panel is a bottom sheet.</li>
+        </ul>
+
+        <h2 class="text-lg">How to change it</h2>
+        <p>The demo lives in <code>web/</code> of the Foxdive repository. The sites are <code>web/sites/*.html</code>; the four scripted plans are <code>web/src/goals.ts</code>; the demo chrome is <code>web/src/main.ts</code> and <code>web/app/app.css</code>. Run <code>node web/build.mjs</code> to bundle the real code from <code>src/</code> into <code>web/app/app.js</code>, and <code>node web/e2e.mjs</code> to test it. Add each prompt you use and its cost to the steps block at the end of this page.</p>
+
+        <h2 class="text-lg">What is not real yet</h2>
+        <ul class="stack">
+          <li><b>No model runs here.</b> The planner is scripted: four fixed plans, streamed as a model would stream them. Everything after the planner is the real code. Typed goals other than the four get a short "scripted demo" answer. The Cerebras, Groq, Claude Haiku, Gemini, Ollama and in-browser presets are in the extension only.</li>
+          <li><b>The form goal tries to send on purpose</b>, to show the approval window. A good model would not; small models sometimes do (Foxdive's bench caught one).</li>
+          <li><b>The sites are fake</b> (<code>.example</code> hosts) and live in iframes on one page; the address bar and tabs are drawn, not real. The extension drives real tabs, opens and closes them, and follows navigation.</li>
+          <li><b>Speed numbers</b> are Foxdive's own time in your browser (page snapshot, shield, safety check and the DOM action), without a model. A real model adds its time per turn. OpenAI publishes no per-step milliseconds for Skydive, so there is no side-by-side number.</li>
+          <li><b>The log key</b> is made fresh in this tab and lives in memory; the extension keeps it in IndexedDB, non-exportable.</li>
+        </ul>
+      </div>
+
+      <div role="tabpanel" id="traces" aria-labelledby="tab-traces">
+        <table class="border border-border">
+          <caption class="text-lg">Prompts used to make this prototype</caption>
+          <thead>
+            <tr><th scope="col">Step</th><th scope="col">Prompt</th><th scope="col">Model</th><th scope="col">Tool</th><th scope="col">Date</th></tr>
+          </thead>
+          <tbody id="trace-rows"></tbody>
+        </table>
+      </div>
+
+      <div role="tabpanel" id="cost" aria-labelledby="tab-cost">
+        <table class="border border-border">
+          <caption class="text-lg">Cost to make this prototype</caption>
+          <thead>
+            <tr><th scope="col">Step</th><th scope="col">Model</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th><th scope="col">Cost (USD)</th></tr>
+          </thead>
+          <tbody id="cost-rows"></tbody>
+          <tfoot>
+            <tr><th scope="row" colspan="4">Total</th><td id="cost-total"></td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </main>
+
+    <script type="application/json" id="steps">
+{
+  "traces": [
+    { "step": 1, "prompt": "Placeholder: the publisher fills this in", "model": "model-name", "tool": "Claude Code", "date": "2026-12-18" }
+  ],
+  "usage": [
+    { "step": 1, "model": "model-name", "inputTokens": 0, "outputTokens": 0, "costUsd": 0 }
+  ]
+}
+    </script>
+    <script src="app.js"></script>
+  </body>
+</html>

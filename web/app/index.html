@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foxdive — live demo</title>
+<link rel="icon" href="icon-48.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icon-48.png" alt="" width="28" height="28">
+    <div><h1>Foxdive</h1><p>The real extension code, on three made-up sites. Scripted planner, no model, no network.</p></div>
+  </div>
+  <div class="goals" role="group" aria-label="Try a goal">
+    <span class="label">Try a goal</span>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="talk">
+    <button type="button" id="talk" class="talkbtn" aria-describedby="talkNote"><span class="dot" aria-hidden="true"></span><span id="talkLabel">Hold to talk</span></button>
+    <span id="talkNote" class="note"></span>
+  </div>
+</header>
+
+<div class="stage">
+  <section class="browser" aria-label="Simulated browser">
+    <div class="tabstrip" role="tablist" aria-label="Browser tabs" id="tabstrip"></div>
+    <div class="toolbar">
+      <button type="button" class="tb" aria-label="Back" disabled>‹</button>
+      <button type="button" class="tb" aria-label="Forward" disabled>›</button>
+      <button type="button" class="tb" id="reload" aria-label="Reload this site">↻</button>
+      <div class="address"><span class="lock" aria-hidden="true">🔒</span><span id="url">https://tickets.example/</span></div>
+      <button type="button" class="foxbtn" id="foxbtn" title="Foxdive (Alt+Space on the page)" aria-label="Foxdive: open or close the command bar"><img src="icon-32.png" alt="" width="20" height="20"></button>
+    </div>
+    <div class="viewport" id="viewport"></div>
+  </section>
+
+  <aside class="panel" id="panel" aria-label="Foxdive panels">
+    <button type="button" class="handle" id="handle" aria-expanded="false" aria-controls="panelBody"><span class="grip" aria-hidden="true"></span><span id="handleText">Speed · Activity · Settings</span></button>
+    <div class="panelBody" id="panelBody">
+      <div class="ptabs" role="tablist" aria-label="Panels">
+        <button role="tab" id="pt-speed" aria-controls="p-speed" aria-selected="true">Speed</button>
+        <button role="tab" id="pt-activity" aria-controls="p-activity" aria-selected="false">Activity</button>
+        <button role="tab" id="pt-input" aria-controls="p-input" aria-selected="false">Model input</button>
+        <button role="tab" id="pt-settings" aria-controls="p-settings" aria-selected="false">Settings</button>
+      </div>
+
+      <section class="pane" role="tabpanel" id="p-speed" aria-labelledby="pt-speed">
+        <p class="muted small" id="runGoal">No goal yet. Pick a chip above.</p>
+        <div class="tiles">
+          <div class="tile"><span class="v" id="k-step">—</span><span class="k">Foxdive ms per step <i>median: look + classify + act</i></span></div>
+          <div class="tile"><span class="v" id="k-sps">—</span><span class="k">Steps per second <i>wall clock, without time waiting for you</i></span></div>
+          <div class="tile"><span class="v" id="k-first">—</span><span class="k">First action <i>ms from goal</i></span></div>
+          <div class="tile"><span class="v" id="k-look">—</span><span class="k">Look at the page <i>median ms: DOM snapshot + shield</i></span></div>
+        </div>
+        <div class="row">
+          <label for="speed">Mouse speed</label>
+          <select id="speed"><option value="slow">Slow — follow along</option><option value="normal">Normal</option><option value="fast">Fast</option><option value="instant">Instant — fastest</option></select>
+        </div>
+        <p class="muted small">Buddy animation is not part of Foxdive's time; set Instant to see the raw speed. The planner here is scripted, so there is no model wait. A real model adds its own time per turn (README: qwen3:1.7b on CPU took ~3 s to the first action).</p>
+        <table class="steps" aria-label="Steps of the last run">
+          <thead><tr><th scope="col">Step</th><th scope="col">Foxdive ms</th><th scope="col">Anim ms</th></tr></thead>
+          <tbody id="steps"></tbody>
+        </table>
+        <label class="check"><input type="checkbox" id="compare"> Compare with a Skydive-style screenshot loop</label>
+        <div class="compare" id="compareBox" hidden>
+          <p><b>No sourced per-step number to show.</b> OpenAI publishes speed-up ratios for Skydive (17× faster response on Default, 26× on Fastest, against ChatGPT's earlier computer use), not milliseconds per step. The millisecond figures that circulate online cite no primary source, so this demo adds none. Only Foxdive's own numbers, measured in this tab with <code>performance.now()</code>, are shown.</p>
+          <p class="muted small">Sources, read 2026-12-18: <a href="https://learn.chatgpt.com/docs/features/skydive" target="_blank" rel="noopener">ChatGPT help: Skydive</a> (“designed for low latency”, no number); <a href="https://www.datacamp.com/blog/openai-skydive" target="_blank" rel="noopener">DataCamp: OpenAI Skydive</a> (17× / 26×, vendor-reported).</p>
+        </div>
+      </section>
+
+      <section class="pane" role="tabpanel" id="p-activity" aria-labelledby="pt-activity" hidden>
+        <p class="muted small">Every goal, step, approval, takeover and shield finding goes to a foxtrail log: hash-chained and HMAC-signed with a key made in this tab.</p>
+        <div class="btns">
+          <button type="button" class="btn" id="verify">Verify the log</button>
+          <button type="button" class="btn warn" id="tamper">Tamper with one entry</button>
+          <button type="button" class="btn" id="untamper" hidden>Undo the edit</button>
+          <button type="button" class="btn" id="export">Export JSONL</button>
+        </div>
+        <p class="verdict" id="verdict" role="status"></p>
+        <table class="log"><thead><tr><th scope="col">#</th><th scope="col">What</th><th scope="col">Details</th></tr></thead><tbody id="log"></tbody></table>
+      </section>
+
+      <section class="pane" role="tabpanel" id="p-input" aria-labelledby="pt-input" hidden>
+        <p class="muted small">What the planner received on its last turn: the page as numbered elements, as text. No screenshot. A real model would get exactly this.</p>
+        <p class="shieldline" id="shieldline"></p>
+        <div id="prompt" class="prompt"></div>
+      </section>
+
+      <section class="pane" role="tabpanel" id="p-settings" aria-labelledby="pt-settings" hidden>
+        <h2>Model</h2>
+        <p class="muted small">Only the scripted planner runs in this web demo. The other presets are in the extension, with your own key or a local model.</p>
+        <div id="presets" class="presets"></div>
+        <h2>Behavior</h2>
+        <div class="row"><label for="speed2">Mouse speed</label><select id="speed2"><option value="slow">Slow — follow along</option><option value="normal">Normal</option><option value="fast">Fast</option><option value="instant">Instant — fastest</option></select></div>
+        <div class="row"><label for="cap">Spending cap per task (USD)</label><input id="cap" type="number" min="0" step="1" value="50"></div>
+        <div class="row" id="voiceRow"><label for="voiceMode">Voice</label><select id="voiceMode"><option value="sample">Sample transcript (no mic)</option><option value="mic">My microphone (Web Speech API)</option></select></div>
+        <p class="muted small" id="voiceHint"></p>
+        <h2>Memory</h2>
+        <p class="muted small">Saved facts (foxmemory, in this tab only). Goal 2 fills the form from them.</p>
+        <ul id="facts" class="facts"></ul>
+        <label for="instructions" class="block">Custom instructions</label>
+        <textarea id="instructions" rows="3" maxlength="1500" placeholder="e.g. Prefer aisle seats."></textarea>
+      </section>
+    </div>
+  </aside>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
