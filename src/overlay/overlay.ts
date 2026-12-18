@@ -2,9 +2,10 @@
 // the element it talks about (the flight follows Clicky's bezier arc, MIT),
 // a floating command bar with a waveform and live step captions, approval
 // and question cards, and page annotations. Everything is in a closed shadow
-// root. Approve and Deny only count real (trusted) clicks, so a page script
-// cannot approve for you; and Approve only counts when the card is really on
-// screen under the click, so a page cannot hide it and trick you into it.
+// root. In the extension the approval card only waits: the yes or no is given
+// in Foxdive's own window (src/approval-view.ts). The library's in-page card
+// (mountFoxdive) counts only real (trusted) clicks on an Approve that is
+// really on screen under the click.
 import { OVERLAY_TAG } from "../snapshot.js";
 import type { AgentState, El } from "../types.js";
 import { CSS, FOX_SVG, fragment } from "./styles.js";
@@ -278,6 +279,7 @@ export class Overlay {
     if (running) this.showBuddy(true);
     if (s === "paused") this.pausedCard(note ?? "You took over.");
     else if (this.card?.dataset.kind === "paused") this.closeCard(undefined);
+    if (s !== "waiting") this.closeWaitCard();
     if (s === "done" && note) this.caption(note, "done");
     if ((s === "error" || s === "stopped") && note) this.caption(note, s === "error" ? "fail" : "blocked");
     if (!running) { this.$(".ring").classList.remove("on"); this.release(); }
@@ -377,6 +379,22 @@ export class Overlay {
   }
 
   /**
+   * The extension's in-page card while an approval waits: information only, with
+   * no Approve button. The answer is given in Foxdive's own window, which the
+   * page cannot draw over or click into. `onShow` brings that window forward.
+   */
+  waitCard(scope: string, text: string, onShow: () => void) {
+    const c = this.openCard("approval-wait", `<h3><span class="badge" data-scope="${scope}">${scope === "danger" ? "careful" : scope}</span><span class="t">Waiting for your answer in the Foxdive window</span></h3><p class="n"></p><pre class="exact"></pre><div class="row"><span class="fine">Approve or deny in the Foxdive window. Closing it denies.</span><button class="btn ok show" type="button">Show the Foxdive window</button></div>`);
+    (c.querySelector(".n") as HTMLElement).textContent = "Foxdive opened a small window of its own for this. Nothing on this page can approve it.";
+    (c.querySelector(".exact") as HTMLElement).textContent = text;
+    c.querySelector(".show")?.addEventListener("click", () => onShow());
+  }
+
+  closeWaitCard() {
+    if (this.card?.dataset.kind === "approval-wait") this.closeCard(undefined);
+  }
+
+  /**
    * Why a click on Approve does not count, or "" if it does: it must be a real
    * click, not in the card's first 600 ms, on a card the user could see (host
    * in the page, not faded, hidden, filtered or moved) and land on the button
@@ -431,7 +449,7 @@ export class Overlay {
   /** Where the overlay's controls are, in viewport pixels (tests click them with real input). */
   rects(): Record<string, [number, number, number, number]> {
     const out: Record<string, [number, number, number, number]> = {};
-    const pick = { approve: ".card .ok", deny: ".card .no", resume: ".card .resume", stopCard: ".card .stop2", goal: ".goal", go: ".go", stop: ".bar .stop", mic: ".mic", card: ".card", bar: ".pill", buddy: ".buddy" };
+    const pick = { showWindow: ".card .show", approve: ".card[data-kind=approval] .ok", deny: ".card .no", resume: ".card .resume", stopCard: ".card .stop2", goal: ".goal", go: ".go", stop: ".bar .stop", mic: ".mic", card: ".card", bar: ".pill", buddy: ".buddy" };
     for (const [k, sel] of Object.entries(pick)) {
       const e = this.root.querySelector(sel);
       if (!e) continue;

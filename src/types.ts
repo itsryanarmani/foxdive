@@ -37,6 +37,8 @@ export interface Snapshot {
   ms: number;
   /** Shield findings removed or wrapped in this snapshot. */
   shielded: number;
+  /** Full hrefs of the links in `els`. A tainted task may open these (exactly) without asking. */
+  links?: string[];
 }
 
 /** What the planner sees after a step: a full snapshot, or only the changes. */

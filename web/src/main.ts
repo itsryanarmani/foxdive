@@ -3,6 +3,7 @@
 // chrome: tabs, goal chips, voice, the speed HUD, the Activity panel and
 // Settings. Text goes in with textContent, never innerHTML.
 import { describeEntry, memoryMemories, memoryTrail, PRESETS, Speculator, type AgentEvent, type MouseSpeed, type SpeculativeRun, type Trail } from "../../src/index.js";
+import { askInWindow, closeWindow, focusWindow, windowUI } from "./approval-window.js";
 import { FrameTab, type RunStats, type Site } from "./frame.js";
 import { goalFor, GOALS, planner, type Goal } from "./goals.js";
 import { TamperStore } from "./store.js";
@@ -54,6 +55,8 @@ function buildBrowser() {
       onStats: (s, t) => { if (t === active) renderStats(s); },
       onSubmit: (goal, t) => void runText(goal, t),
       onMic: (down, t) => mic(down, t),
+      approve: (a, t) => askInWindow(a, t.site.host, `https://${t.site.host}${t.site.path}`),
+      showApproval: () => focusWindow(),
     });
     tabs.set(site.id, tab);
   }
@@ -263,6 +266,7 @@ function onAgentEvent(e: AgentEvent, t: FrameTab) {
   clearTimeout(logTimer);
   logTimer = setTimeout(() => { void showLog(); renderPrompt(); }, 120);
   if (e.type === "approval" && matchMedia("(max-width: 700px)").matches) openSheet(false);
+  if (e.type === "finish" || (e.type === "state" && (e.state === "stopped" || e.state === "done" || e.state === "error"))) closeWindow();
 }
 
 async function showLog(verify = false) {
@@ -417,7 +421,7 @@ async function main() {
   ui: () => {
     const ov = active.runtime.overlay;
     const r = active.frame.getBoundingClientRect();
-    return { frame: [r.x, r.y, r.width, r.height], rects: ov.rects(), card: ov.cardText(), captions: ov.captionText(), state: ov.current, goal: ov.getGoal(), agent: active.agent?.current ?? null };
+    return { frame: [r.x, r.y, r.width, r.height], rects: ov.rects(), card: ov.cardText(), captions: ov.captionText(), state: ov.current, goal: ov.getGoal(), agent: active.agent?.current ?? null, approval: windowUI() };
   },
   stats: () => active.stats,
   result: () => active.stats?.result ?? null,

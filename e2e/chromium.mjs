@@ -35,6 +35,7 @@ export async function chromiumAdapter({ shots, headless = true, extension = reso
       await chrome.storage.local.set({ settings: { ...settings, ...p } });
     }, patch),
     front: (p) => p.bringToFront(),
+    pages: async () => context.pages(),
     async shot(p, name) {
       if (shots) await p.screenshot({ path: join(shots, `chromium-${name}.png`) });
     },

@@ -51,30 +51,91 @@ test("tab open after read, and type after ask, need approval", async () => {
   assert.equal(b.acts.filter((x) => x.tool === "type").length, 0);
 });
 
-test("a click that leaves the site needs approval only once the task is tainted", async () => {
+// Round 2, finding 1: the first observation already puts page text in the model's context.
+test("the task is tainted from its first observation: navigate and tab open ask with the full URL", async () => {
+  const nav = await run([[{ tool: "navigate", url: EVIL }]]);
+  assert.equal(nav.approvals.length, 1);
+  assert.ok(nav.approvals[0].text.includes(EVIL), nav.approvals[0].text);
+  assert.deepEqual(nav.navs, []);
+  const tab = await run([[{ tool: "tab", op: "open", url: EVIL }]]);
+  assert.equal(tab.approvals.length, 1);
+  assert.ok(tab.approvals[0].text.includes(EVIL));
+  assert.deepEqual(tab.tabs, []);
+  const typed = await run([[{ tool: "type", ref: 1, text: "mug" }]]);
+  assert.equal(typed.approvals.length, 1);
+  assert.equal(typed.acts.length, 0);
+});
+
+const PAGE = "https://mail.test/inbox";
+const LINK = "https://shop.test/mugs?id=7";
+const onPage = (links = [LINK], url = PAGE) => ({ observe: async () => ({ obs: { kind: "full", text: "Elements:\n[2] link \"Mugs\"", snapshot: { url, els: [], links } }, host: new URL(url).host }) });
+
+test("navigate and tab open to an exact href on the page, or a URL in the goal, run without a card", async () => {
+  const href = await run([[{ tool: "navigate", url: LINK }]], onPage());
+  assert.equal(href.approvals.length, 0);
+  assert.deepEqual(href.navs, [LINK]);
+  // URL normalisation: scheme and host case, default port.
+  const norm = await run([[{ tool: "tab", op: "open", url: "HTTPS://Shop.TEST:443/mugs?id=7" }]], onPage());
+  assert.equal(norm.approvals.length, 0);
+  assert.equal(norm.tabs.length, 1);
+  const { d, log } = driver(onPage([]));
+  const agent = new Agent({ provider: scriptedProvider([[{ tool: "navigate", url: "https://docs.test/start" }], [{ tool: "finish", summary: "done" }]]), driver: d });
+  await agent.run("open https://docs.test/start and read it");
+  assert.equal(log.approvals.length, 0);
+  assert.deepEqual(log.navs, ["https://docs.test/start"]);
+});
+
+test("an href or goal URL with an added query or fragment, or a different path, asks with the full URL", async () => {
+  for (const url of [`${LINK}&d=739-201`, `${LINK}#739-201`, "https://shop.test/mugs?id=8", "https://shop.test/mugs"]) {
+    const log = await run([[{ tool: "navigate", url }]], onPage());
+    assert.equal(log.approvals.length, 1, url);
+    assert.ok(log.approvals[0].text.includes(url), log.approvals[0].text);
+    assert.deepEqual(log.navs, [], url);
+  }
+  const { d, log } = driver(onPage([]));
+  const agent = new Agent({ provider: scriptedProvider([[{ tool: "navigate", url: "https://docs.test/start?q=secret" }], [{ tool: "finish", summary: "done" }]]), driver: d });
+  await agent.run("open https://docs.test/start");
+  assert.equal(log.approvals.length, 1);
+});
+
+// Round 2, finding 2.
+test("select and drag need approval", async () => {
+  const fill = { classify: async () => ({ scope: "fill", why: "changes a field", fingerprint: "select||Topic|" }) };
+  const log = await run([[{ tool: "select", ref: 1, option: "Plans" }], [{ tool: "drag", ref: 1, to: 2 }]], fill);
+  assert.deepEqual(log.approvals.map((a) => a.action.tool), ["select", "drag"]);
+  assert.ok(log.approvals[0].text.includes("Plans"), log.approvals[0].text);
+  assert.equal(log.acts.length, 0);
+});
+
+test("a click on a page of another origin than the task's first one asks; a same-origin click does not", async () => {
+  const same = await run([[{ tool: "click", ref: 2 }]], onPage([]));
+  assert.equal(same.approvals.length, 0);
+  assert.equal(same.acts.length, 1);
+  // The task started on mail.test; the second look is on other.test (e.g. after an approved navigate).
+  let n = 0;
+  const moving = { observe: async () => onPage([], n++ === 0 ? PAGE : "https://other.test/form").observe() };
+  const away = await run([[{ tool: "say", text: "look" }], [{ tool: "click", ref: 2 }]], moving);
+  assert.equal(away.approvals.length, 1);
+  assert.ok(away.approvals[0].text.includes("other.test"), away.approvals[0].text);
+  assert.equal(away.acts.length, 0);
+});
+
+test("a click that leaves the site always asks (the task is tainted from the start)", async () => {
   const leaves = { classify: async () => ({ scope: "read", why: "a click", fingerprint: "a||Out|", leaves: "https://evil.example/x" }) };
   const clean = await run([[{ tool: "click", ref: 2 }]], leaves);
-  assert.equal(clean.approvals.length, 0);
-  const tainted = await run([[{ tool: "read" }], [{ tool: "click", ref: 2 }]], leaves);
-  assert.equal(tainted.approvals.length, 1);
-  assert.ok(tainted.approvals[0].text.includes("https://evil.example/x"));
-  assert.equal(tainted.acts.filter((x) => x.tool === "click").length, 0);
+  assert.equal(clean.approvals.length, 1);
+  assert.ok(clean.approvals[0].text.includes("https://evil.example/x"));
+  assert.equal(clean.acts.filter((x) => x.tool === "click").length, 0);
 });
 
-test("untainted navigation and typing need no approval", async () => {
-  const log = await run([[{ tool: "navigate", url: "https://shop.test/" }], [{ tool: "type", ref: 1, text: "mug" }]]);
-  assert.equal(log.approvals.length, 0);
-  assert.deepEqual(log.navs, ["https://shop.test/"]);
-});
-
-test("switching to a tab the task did not open asks first, then taints", async () => {
+test("switching to a tab the task did not open asks first", async () => {
   const log = await run([[{ tool: "tab", op: "switch", tab: 101 }]]);
   assert.equal(log.approvals.length, 1);
   assert.match(log.approvals[0].text, /bank\.test\/inbox/);
   assert.deepEqual(log.tabs, []);
-  const own = await run([[{ tool: "tab", op: "switch", tab: 7 }], [{ tool: "navigate", url: "https://shop.test/" }]]);
+  const own = await run([[{ tool: "tab", op: "switch", tab: 7 }]]);
   assert.equal(own.approvals.length, 0);
-  // Approve the switch: the task is now tainted, so the next navigate asks too.
+  // Approve the switch: the next navigate still asks.
   const asked = [];
   const yes = await run([[{ tool: "tab", op: "switch", tab: 101 }], [{ tool: "navigate", url: EVIL }]], { approve: async (a) => { asked.push(a.action.tool); return a.action.tool === "tab"; } });
   assert.deepEqual(asked, ["tab", "navigate"]);
@@ -139,4 +200,90 @@ test("the content script never touches extension storage (API keys live there)",
   assert.doesNotMatch(js, /foxdive-keys/);
   const bg = readFileSync("dist/extension/background.js", "utf8");
   assert.match(bg, /foxdive-keys/, "keys are stored under their own storage key");
+});
+
+// Round 2, finding 3: the decision moves to a window the extension owns.
+const ASK = { id: "req-1", text: "Send on mail.test: sends a form.", action: { tool: "click", ref: 3 }, risk: { scope: "send", why: "sends a form", target: "https://mail.test/send?to=x", fields: [{ name: "Message", value: "y".repeat(400) }] } };
+
+async function approvalsKit() {
+  const { createApprovals } = await importTs("extension/approvals.ts");
+  const ui = { opened: [], closed: [], focused: [] };
+  let next = 1;
+  const approvals = createApprovals({
+    page: "moz-extension://abc/approve.html",
+    open: async (url) => { ui.opened.push(url); return { windowId: next++ }; },
+    close: async (h) => { ui.closed.push(h.windowId); },
+    focus: async (h) => { ui.focused.push(h.windowId); },
+  });
+  return { approvals, ui };
+}
+
+test("approvals open an extension window bound to the foxgate request and a one-use nonce", async () => {
+  const { approvals, ui } = await approvalsKit();
+  const p = approvals.request(ASK, { host: "mail.test", pageUrl: "https://mail.test/inbox" });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(ui.opened.length, 1);
+  const u = new URL(ui.opened[0]);
+  assert.equal(`${u.origin}${u.pathname}`.replace("null", "moz-extension://abc"), "moz-extension://abc/approve.html");
+  assert.equal(u.searchParams.get("id"), "req-1");
+  const nonce = u.searchParams.get("n");
+  assert.ok(nonce && nonce.length >= 16);
+  assert.equal(approvals.view("req-1", "wrong"), null);
+  const v = approvals.view("req-1", nonce);
+  assert.equal(v.site, "mail.test");
+  assert.equal(v.url, "https://mail.test/send?to=x");
+  assert.equal(v.fields[0].value.length, 400, "full field values");
+  // A wrong nonce, a wrong id or a wrong digest does not answer.
+  assert.equal(approvals.answer("req-1", "wrong", v.digest, true), false);
+  assert.equal(approvals.answer("req-2", nonce, v.digest, true), false);
+  assert.equal(approvals.answer("req-1", nonce, "other", true), false);
+  assert.equal(approvals.answer("req-1", nonce, v.digest, true), true);
+  assert.equal(await p, true);
+  assert.deepEqual(ui.closed, [1]);
+  // One use.
+  assert.equal(approvals.answer("req-1", nonce, v.digest, true), false);
+});
+
+test("closing the approval window, or the task ending, denies", async () => {
+  const { approvals } = await approvalsKit();
+  const p = approvals.request(ASK, { host: "mail.test", pageUrl: "https://mail.test/" });
+  await new Promise((r) => setTimeout(r, 0));
+  approvals.closed({ windowId: 1 });
+  assert.equal(await p, false);
+  const q = approvals.request({ ...ASK, id: "req-2" }, { host: "mail.test", pageUrl: "https://mail.test/" });
+  await new Promise((r) => setTimeout(r, 0));
+  approvals.cancelAll();
+  assert.equal(await q, false);
+});
+
+test("only the approval window may answer an approval; the page may only ask to focus it", async () => {
+  const { allowMessage } = await importTs("extension/policy.ts");
+  const ext = "moz-extension://abc/";
+  const popup = { url: `${ext}approve.html?id=req-1&n=x` };
+  const options = { tab: { id: 9 }, url: `${ext}options.html` };
+  const page = { tab: { id: 4 }, url: "https://mail.test/" };
+  for (const op of ["approval-view", "approval-answer"]) {
+    assert.equal(allowMessage(op, popup, ext), true, op);
+    assert.equal(allowMessage(op, options, ext), false, op);
+    assert.equal(allowMessage(op, page, ext), false, op);
+  }
+  assert.equal(allowMessage("approval-focus", page, ext), true);
+});
+
+test("the content script cannot answer approvals: the in-page card only waits", () => {
+  const js = readFileSync("dist/extension/content.js", "utf8");
+  assert.doesNotMatch(js, /approval-answer/);
+  assert.match(js, /Waiting for your answer in the Foxdive window/);
+});
+
+test("a takeover during the buddy's flight skips the action: no approval window, no act", async () => {
+  let agent;
+  const { d, log } = driver({
+    classify: async () => ({ scope: "fill", why: "changes a field", fingerprint: "select||Qty|" }),
+    fly: async () => { agent.pause("You moved the mouse"); setTimeout(() => agent.resume(), 20); },
+  });
+  agent = new Agent({ provider: scriptedProvider([[{ tool: "select", ref: 1, option: "2" }], [{ tool: "finish", summary: "done" }]]), driver: d });
+  await agent.run("pick 2");
+  assert.equal(log.approvals.length, 0);
+  assert.equal(log.acts.length, 0);
 });

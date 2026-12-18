@@ -203,8 +203,8 @@
     }
   }
   function checkKey(key2) {
-    const hash2 = key2.algorithm.hash?.name;
-    if (key2.extractable || key2.algorithm.name !== "HMAC" || hash2 !== "SHA-256" || !key2.usages.includes("sign") || !key2.usages.includes("verify")) {
+    const hash3 = key2.algorithm.hash?.name;
+    if (key2.extractable || key2.algorithm.name !== "HMAC" || hash3 !== "SHA-256" || !key2.usages.includes("sign") || !key2.usages.includes("verify")) {
       throw new FoxgateError("bad-key", "The key must be an HMAC SHA-256 CryptoKey with extractable false and the usages sign and verify.");
     }
     return key2;
@@ -808,6 +808,7 @@ ${s.els.map(formatEl).join("\n")}`;
       const seen = /* @__PURE__ */ new Set();
       const els = [];
       const off = [];
+      const full = /* @__PURE__ */ new Map();
       let shielded = 0;
       for (const e of doc.querySelectorAll(INTERACTIVE)) {
         if (seen.has(e) || e.closest(OVERLAY_TAG)) continue;
@@ -852,6 +853,7 @@ ${s.els.map(formatEl).join("\n")}`;
           try {
             const u = new URL(href);
             el2.href = u.origin === win.location.origin ? `${u.pathname}${u.search}${u.hash}` : clip(href, 60);
+            full.set(el2, href);
           } catch {
           }
         }
@@ -879,6 +881,7 @@ ${s.els.map(formatEl).join("\n")}`;
         url: win.location.href,
         title: clip(doc.title, 80),
         els: all,
+        links: all.flatMap((e) => full.has(e) ? [full.get(e)] : []),
         context,
         viewport: { w: vw, h: vh, scrollY: Math.round(win.scrollY), scrollH: doc.documentElement.scrollHeight },
         ms: Math.round((performance.now() - t0) * 100) / 100,
@@ -1723,8 +1726,12 @@ Next actions:` };
     stopped = false;
     tookOver = false;
     holding = null;
-    /** The task has seen page data (read, extract, ask, a foreign tab): actions that can carry it out ask first. */
+    /** The task has seen page data (from its first observation on): actions that can carry it out ask first. */
     tainted = false;
+    /** Origin of the page the task first looked at. Clicks on other origins ask while tainted. */
+    firstOrigin = null;
+    /** The page as last seen: its URL and the full hrefs of its links. */
+    page = { url: "", links: [] };
     safety;
     goal = "";
     now() {
@@ -1806,12 +1813,16 @@ Next actions:` };
       let summary = "";
       let ok = false;
       let emptyTurns = 0;
+      this.tainted = false;
+      this.firstOrigin = null;
+      this.page = { url: "", links: [] };
       void o.trail?.add("user.goal", { goal, provider: o.provider.id });
       this.setState("thinking");
       try {
         const facts = await o.memory?.recall(goal).catch(() => []) ?? [];
         let tp = this.now();
         let seen = await o.driver.observe(true);
+        this.look(seen.obs);
         timings.perceiveMs.push(this.now() - tp);
         this.emit({ type: "observe", obs: seen.obs });
         this.logShield(seen.shield);
@@ -1915,12 +1926,14 @@ Next actions:` };
           }
           tp = this.now();
           seen = await o.driver.observe(this.state === "paused");
+          this.look(seen.obs);
           timings.perceiveMs.push(this.now() - tp);
           this.emit({ type: "observe", obs: seen.obs });
           this.logShield(seen.shield);
           history.push(...results);
           if (messages.length > 9) {
             const full = await o.driver.observe(true);
+            this.look(full.obs);
             messages = [...firstMessages({ goal, page: full.obs.text, tabs: full.tabs, instructions: o.instructions, facts })];
             messages.push({ role: "assistant", content: "(earlier steps)" }, nextUserMessage(history.slice(-12), "Page is above.", full.tabs));
           } else {
@@ -1949,6 +1962,15 @@ Next actions:` };
       } finally {
         this.turnCtl = null;
       }
+    }
+    /** Records what the model just saw. From the first look on, the task is tainted. */
+    look(obs) {
+      const snap = obs.snapshot;
+      const url = snap?.url ?? this.page.url;
+      const links = obs.kind === "same" ? url === this.page.url ? this.page.links : [] : snap?.links ?? [];
+      this.page = { url, links };
+      if (this.firstOrigin === null) this.firstOrigin = originOf(url);
+      this.tainted = true;
     }
     logShield(s) {
       if (s && (s.hidden || s.instructions)) {
@@ -2018,13 +2040,16 @@ Next actions:` };
           risk = this.taintRisk(a, seen);
           this.emit({ type: "action", action: a, risk, step: 0 });
           let run = a;
+          await d.fly(a);
+          if (this.stopped) throw new Stopped();
+          if (this.tookOver) {
+            results.push(`${a.tool}: skipped, the user took over.`);
+            return;
+          }
           if (risk.scope !== "read" && risk.scope !== "fill") {
-            await d.fly(a);
             const v = await this.safety.check(a, risk, host);
             if (!v.ok) return this.blocked(a, risk, v.reason, results);
             run = v.action;
-          } else {
-            await d.fly(a);
           }
           d.caption(risk.sensitive ? actionLabel({ ...a, text: mask(a.text ?? "") }) : label, "act");
           r = await d.act(run, risk.scope === "read" || risk.scope === "fill" ? void 0 : seen);
@@ -2059,16 +2084,53 @@ ${r.data}` : ""}`);
         return { risk: { scope: "send", why: "switches to a tab this task did not open, so Foxdive would read it", target: info.url }, taints: true };
       }
       if (!this.tainted) return { risk: look };
-      return { risk: { scope: "send", why: "opens a page after reading page data; the address can carry that data out", target: a.url ?? "" } };
+      if (this.knownURL(a.url ?? "")) return { risk: look };
+      return { risk: { scope: "send", why: "opens an address that is not a link on this page or in your goal; the address can carry page data out", target: a.url ?? "" } };
     }
-    /** After the task has read page data, typing and clicks that leave the site ask first. */
+    /** True if `url` is, after URL normalisation, exactly a link in the current snapshot or a URL in the goal. */
+    knownURL(url) {
+      const want = normURL(url, this.page.url);
+      if (!want) return false;
+      for (const u of this.page.links) if (normURL(u) === want) return true;
+      for (const u of goalURLs(this.goal)) if (normURL(u) === want) return true;
+      return false;
+    }
+    /** While tainted: typing, picking, dragging, clicks that leave the site and clicks on another site than the first one ask first. */
     taintRisk(a, r) {
       if (!this.tainted || r.scope !== "read" && r.scope !== "fill") return r;
-      if (a.tool === "type") return { ...r, scope: "send", why: "types text after reading page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
-      if (r.leaves) return { ...r, scope: "send", why: "leaves this site after reading page data", target: r.leaves };
+      if (a.tool === "type") return { ...r, scope: "send", why: "types text the model chose after seeing page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
+      if (a.tool === "select") return { ...r, scope: "send", why: "picks an option the model chose after seeing page data", fields: [{ name: "Option", value: a.option ?? a.text ?? "" }] };
+      if (a.tool === "drag") return { ...r, scope: "send", why: "drags an element after seeing page data", fields: [{ name: "Drop on", value: `[${a.to ?? "?"}]` }] };
+      if (r.leaves) return { ...r, scope: "send", why: "leaves this site after seeing page data", target: r.leaves };
+      const here = originOf(this.page.url);
+      if ((a.tool === "click" || a.tool === "press" && r.fingerprint) && here !== this.firstOrigin) {
+        return { ...r, scope: "send", why: `${a.tool === "click" ? "clicks" : "presses Enter"} on ${here || "a page"}, not the site this task started on (${this.firstOrigin || "unknown"})`, target: this.page.url };
+      }
       return r;
     }
   };
+  function originOf(url) {
+    try {
+      return new URL(url).origin;
+    } catch {
+      return "";
+    }
+  }
+  function normURL(url, base) {
+    try {
+      const u = new URL(url, base || void 0);
+      return /^https?:$/.test(u.protocol) ? u.href : null;
+    } catch {
+      return null;
+    }
+  }
+  function goalURLs(goal) {
+    const out = [];
+    const trim = (t) => t.replace(/[.,;:!?)\]}'"»”’]+$/, "");
+    for (const m of goal.matchAll(/\bhttps?:\/\/[^\s<>"'`]+/gi)) out.push(trim(m[0]));
+    for (const m of goal.matchAll(new RegExp("(?<![\\w@./:-])((?:[a-z0-9-]+\\.)+[a-z]{2,}(?::\\d+)?(?:\\/[^\\s<>\"'`]*)?)", "gi"))) out.push(`https://${trim(m[1] ?? "")}`);
+    return out;
+  }
   function actionLabel(a) {
     const t = a.ref !== void 0 ? `[${a.ref}]` : a.name ? `\u201C${a.name}\u201D` : "";
     switch (a.tool) {
@@ -2105,6 +2167,170 @@ ${r.data}` : ""}`);
       default:
         return `${a.tool} ${t}`.trim();
     }
+  }
+
+  // src/approval-view.ts
+  function hash(s) {
+    let a = 2166136261;
+    let b = 16777619 ^ s.length;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      a = Math.imul(a ^ c, 16777619) >>> 0;
+      b = Math.imul(b ^ c, 1540483477) >>> 0;
+    }
+    return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+  }
+  function approvalView(a, host, pageUrl) {
+    const r = a.risk;
+    const shown = r.sensitive && a.action.text ? { ...a.action, text: mask(a.action.text) } : a.action;
+    const title = r.scope === "pay" ? "Approve this payment?" : r.scope === "send" ? "Approve sending this?" : "Approve this action?";
+    return {
+      id: a.id,
+      digest: hash(`${a.id}
+${JSON.stringify(a.action)}
+${JSON.stringify(r)}`),
+      scope: r.scope,
+      title,
+      why: r.why,
+      site: host,
+      page: pageUrl,
+      url: r.target || r.leaves || a.action.url || pageUrl,
+      ...r.amount ? { amount: `${r.amount.text} (${(r.amount.value / 100).toFixed(2)} ${r.amount.currency})` } : {},
+      fields: (r.fields ?? []).map((f) => ({ name: f.name, value: f.value })),
+      action: JSON.stringify(shown),
+      text: a.text || describeApproval(a.action, r, host)
+    };
+  }
+  var APPROVAL_CSS = `
+.fx-approve{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;background:#fff;padding:14px 16px;display:flex;flex-direction:column;gap:8px;outline:none;box-sizing:border-box;min-height:100%}
+.fx-approve *{box-sizing:border-box}
+.fx-approve header{display:flex;align-items:center;gap:8px}
+.fx-approve h1{font:700 16px system-ui,sans-serif;margin:0}
+.fx-approve .badge{font:700 11px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:#dbeafe;color:#1d4ed8}
+.fx-approve .badge[data-scope=pay]{background:#fef3c7;color:#92400e}
+.fx-approve .badge[data-scope=danger]{background:#fee2e2;color:#b91c1c}
+.fx-approve .why{margin:0;color:#334155}
+.fx-approve dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 10px;margin:0}
+.fx-approve dt{font-weight:600;color:#475569}
+.fx-approve dd{margin:0;word-break:break-all}
+.fx-approve dd.amount{font-weight:700;color:#92400e}
+.fx-approve h2{font:600 13px system-ui,sans-serif;margin:4px 0 0;color:#475569}
+.fx-approve .fields{max-height:220px;overflow:auto;background:#f1f5f9;border-radius:8px;padding:6px 10px;margin:0}
+.fx-approve .fields div{padding:3px 0;border-bottom:1px solid #e2e8f0}
+.fx-approve .fields div:last-child{border-bottom:0}
+.fx-approve .fields b{display:block;font-size:12px;color:#475569}
+.fx-approve .fields span{white-space:pre-wrap;word-break:break-word}
+.fx-approve details pre{margin:4px 0 0;background:#f1f5f9;border-radius:8px;padding:6px 10px;font:12px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;max-height:120px;overflow:auto}
+.fx-approve .fine{font-size:12px;color:#64748b;margin:0}
+.fx-approve .note{font-size:12px;color:#b45309;min-height:1em;margin:0}
+.fx-approve .row{display:flex;gap:8px;justify-content:flex-end;margin-top:auto}
+.fx-approve button{border:0;border-radius:999px;height:36px;padding:0 18px;font:600 14px system-ui,sans-serif;cursor:pointer}
+.fx-approve #deny{background:#e2e8f0;color:#0f172a}
+.fx-approve #approve{background:#2563eb;color:#fff}
+.fx-approve button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+`;
+  function renderApproval(mount, v, answer, o = {}) {
+    const doc = mount.ownerDocument;
+    const win = doc.defaultView;
+    const now2 = o.now ?? (() => performance.now());
+    const armMs = o.armMs ?? 600;
+    const h = (tag, props = {}, ...kids) => {
+      const e = doc.createElement(tag);
+      for (const [k, val] of Object.entries(props)) e.setAttribute(k, val);
+      e.append(...kids);
+      return e;
+    };
+    const style = h("style", {}, APPROVAL_CSS);
+    const badge = h("span", { class: "badge", "data-scope": v.scope }, v.scope === "danger" ? "careful" : v.scope);
+    const dl = h("dl", {}, h("dt", {}, "Site"), h("dd", { class: "site" }, v.site), h("dt", {}, "Goes to"), h("dd", { class: "url" }, v.url));
+    if (v.page && v.page !== v.url) dl.append(h("dt", {}, "On page"), h("dd", { class: "page" }, v.page));
+    if (v.amount) dl.append(h("dt", {}, "Amount"), h("dd", { class: "amount" }, v.amount));
+    const deny2 = h("button", { type: "button", id: "deny" }, "Deny");
+    const ok = h("button", { type: "button", id: "approve" }, "Approve");
+    const note = h("p", { class: "note", role: "status" });
+    const main2 = h(
+      "main",
+      { class: "fx-approve", tabindex: "-1", "aria-labelledby": "fx-approve-title" },
+      h("header", {}, badge, h("h1", { id: "fx-approve-title" }, v.title)),
+      h("p", { class: "why" }, `On ${v.site}: ${v.why}.`),
+      dl
+    );
+    if (v.fields.length) main2.append(h("h2", {}, "Data that goes out"), h("div", { class: "fields" }, ...v.fields.map((f) => h("div", {}, h("b", {}, f.name), h("span", {}, f.value)))));
+    main2.append(
+      h("details", { open: "" }, h("summary", {}, "Exact action"), h("pre", {}, v.action)),
+      h("p", { class: "fine" }, "Only this exact action runs, once. Enter approves (after a moment), Esc denies. Closing this window denies."),
+      note,
+      h("div", { class: "row" }, deny2, ok)
+    );
+    mount.append(style, main2);
+    let done = false;
+    const opened = now2();
+    let focusedAt = Number.NEGATIVE_INFINITY;
+    let focused = o.focus === "window" ? doc.hasFocus() : false;
+    if (focused) focusedAt = opened;
+    const finish = (yes) => {
+      if (done) return;
+      done = true;
+      ok.setAttribute("disabled", "");
+      deny2.setAttribute("disabled", "");
+      answer(yes);
+    };
+    const clickArmed = () => now2() - Math.max(opened, o.focus === "window" ? focusedAt : opened) >= armMs;
+    const keyArmed = () => focused && now2() - Math.max(opened, focusedAt) >= armMs;
+    const tooSoon = () => {
+      note.textContent = "Too soon: read the action first, then approve again.";
+    };
+    const onFocus = () => {
+      focused = true;
+      focusedAt = now2();
+    };
+    const onBlur = () => {
+      focused = false;
+    };
+    const onFocusIn = (e) => {
+      if (!main2.contains(e.relatedTarget)) onFocus();
+    };
+    const onFocusOut = (e) => {
+      if (!main2.contains(e.relatedTarget)) onBlur();
+    };
+    const onKey = (e) => {
+      if (done || !e.isTrusted && !o.allowUntrusted) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        finish(false);
+        return;
+      }
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (doc.activeElement === deny2) finish(false);
+      else if (keyArmed()) finish(true);
+      else tooSoon();
+    };
+    ok.addEventListener("click", (e) => {
+      if (!e.isTrusted && !o.allowUntrusted) return;
+      if (clickArmed()) finish(true);
+      else tooSoon();
+    });
+    deny2.addEventListener("click", (e) => {
+      if (e.isTrusted || o.allowUntrusted) finish(false);
+    });
+    const keyTarget = o.focus === "window" ? doc : main2;
+    keyTarget.addEventListener("keydown", onKey);
+    if (o.focus === "window") {
+      win.addEventListener("focus", onFocus);
+      win.addEventListener("blur", onBlur);
+    } else {
+      main2.addEventListener("focusin", onFocusIn);
+      main2.addEventListener("focusout", onFocusOut);
+      main2.focus();
+    }
+    return () => {
+      keyTarget.removeEventListener("keydown", onKey);
+      win.removeEventListener("focus", onFocus);
+      win.removeEventListener("blur", onBlur);
+      style.remove();
+      main2.remove();
+    };
   }
 
   // node_modules/foxmemory/dist/errors.js
@@ -2448,7 +2674,7 @@ ${r.data}` : ""}`);
       cache.version = version;
     }
     const live2 = (record2) => record2.expiresAt === void 0 || record2.expiresAt > now2();
-    async function current() {
+    async function current2() {
       const all = await records();
       const expired = [...all.values()].filter((record2) => !live2(record2)).map((record2) => record2.id);
       if (expired.length > 0)
@@ -2509,7 +2735,7 @@ ${r.data}` : ""}`);
       return candidates.slice(0, over).map((record2) => record2.id);
     }
     async function saveAll(items, vectors, model) {
-      const all = new Map(await current());
+      const all = new Map(await current2());
       const byKey = new Map([...all.values()].map((record2) => [textKey(record2.text), record2.id]));
       const put = /* @__PURE__ */ new Map();
       const time = now2();
@@ -2574,7 +2800,7 @@ ${r.data}` : ""}`);
           return [];
         const wanted = (record2) => !recallOptions.kinds || recallOptions.kinds.includes(record2.kind);
         return store2.lock(async () => {
-          const all = await current();
+          const all = await current2();
           const words2 = cache.words.search(query, CANDIDATES, (id) => wanted(all.get(id)));
           const lexical = new Map(words2.map((hit) => [hit.id, hit.score / words2[0].score]));
           const everyone = all.size <= DEFAULT_MAX_ITEMS || words2.length < k;
@@ -2592,12 +2818,12 @@ ${r.data}` : ""}`);
               if (fresh.model !== model || fresh.vectors[0].length !== q.length) {
                 throw new FoxmemoryError("embed_failed", `The embedder changed from ${model} to ${fresh.model} while it embedded old memories again. Try again.`);
               }
-              const present = await current();
+              const present = await current2();
               const put = batch.flatMap((record2, j) => present.get(record2.id)?.text === record2.text ? [{ ...present.get(record2.id), model, vector: fresh.vectors[j] }] : []);
               if (put.length > 0)
                 await write3({ put, remove: [] });
             }
-            const ranked = await current();
+            const ranked = await current2();
             candidates = candidates.flatMap((record2) => ranked.get(record2.id) ?? []);
           }
           const time = now2();
@@ -2613,11 +2839,11 @@ ${r.data}` : ""}`);
         });
       },
       embedPending: (limit = 256) => store2.lock(async () => {
-        const pending = [...(await current()).values()].filter((record2) => !record2.vector).toSorted((a, b) => b.updatedAt - a.updatedAt).slice(0, limit);
+        const pending = [...(await current2()).values()].filter((record2) => !record2.vector).toSorted((a, b) => b.updatedAt - a.updatedAt).slice(0, limit);
         if (pending.length === 0)
           return 0;
         const { vectors, model } = await embedAll(pending.map((record2) => record2.text));
-        const present = await current();
+        const present = await current2();
         const put = pending.flatMap((record2, i) => present.get(record2.id)?.text === record2.text ? [{ ...present.get(record2.id), model, vector: vectors[i] }] : []);
         if (put.length > 0)
           await write3({ put, remove: [] });
@@ -2634,7 +2860,7 @@ ${r.data}` : ""}`);
         const text = patch.text === void 0 ? void 0 : await redact2(patch.text, { kind: patch.kind, source: patch.source });
         const embedded = text === void 0 ? void 0 : await embed([text]);
         return store2.lock(async () => {
-          const all = await current();
+          const all = await current2();
           const old = all.get(id);
           if (!old)
             throw new FoxmemoryError("not_found", `There is no memory with id ${id}.`);
@@ -2659,7 +2885,7 @@ ${r.data}` : ""}`);
         });
       },
       forget: (id) => store2.lock(async () => {
-        if (!(await current()).has(id))
+        if (!(await current2()).has(id))
           return false;
         await write3({ put: [], remove: [id] });
         return true;
@@ -2670,7 +2896,7 @@ ${r.data}` : ""}`);
           throw bad3("forgetWhere needs at least one filter field. Use clear() to delete every memory.");
         checkKind(filter.kinds?.find((kind) => !KINDS.includes(kind)));
         return store2.lock(async () => {
-          const gone = [...(await current()).values()].filter((record2) => matches(record2, filter)).map((record2) => record2.id);
+          const gone = [...(await current2()).values()].filter((record2) => matches(record2, filter)).map((record2) => record2.id);
           if (gone.length > 0)
             await write3({ put: [], remove: gone });
           return gone.length;
@@ -2714,7 +2940,7 @@ ${r.data}` : ""}`);
         }
         return store2.lock(async () => {
           const replace = importOptions.mode === "replace";
-          const all = new Map(replace ? [] : await current());
+          const all = new Map(replace ? [] : await current2());
           const byKey = new Map([...all.values()].map((record2) => [textKey(record2.text), record2.id]));
           const put = /* @__PURE__ */ new Map();
           let added = 0;
@@ -2774,7 +3000,7 @@ ${r.data}` : ""}`);
 
   // src/memory.ts
   var DIM = 256;
-  function hash(word) {
+  function hash2(word) {
     let h = 2166136261;
     for (let i = 0; i < word.length; i++) h = Math.imul(h ^ word.charCodeAt(i), 16777619);
     return (h >>> 0) % DIM;
@@ -2784,7 +3010,7 @@ ${r.data}` : ""}`);
     async embed(texts) {
       const vectors = texts.map((t) => {
         const v = Array.from({ length: DIM }, () => 0);
-        for (const w of t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) if (!STOP2.has(w)) v[hash(w)] += 1;
+        for (const w of t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) if (!STOP2.has(w)) v[hash2(w)] += 1;
         const n = Math.hypot(...v) || 1;
         return v.map((x) => x / n);
       });
@@ -3059,7 +3285,7 @@ ${r.data}` : ""}`);
         return fail2(i, "bad-sequence", `Entry ${i} has seq ${entry.seq}. An entry is missing, moved or repeated.`);
       if (entry.prev !== prev)
         return fail2(i, "bad-prev", `Entry ${i} does not point to the entry before it.`);
-      const { hash: hash2, mac, ...body } = entry;
+      const { hash: hash3, mac, ...body } = entry;
       let expected;
       try {
         expected = await sha256Hex(canonicalize(body));
@@ -3068,13 +3294,13 @@ ${r.data}` : ""}`);
           return fail2(i, "malformed", `Entry ${i} holds data that is not JSON.`);
         throw error;
       }
-      if (expected !== hash2)
+      if (expected !== hash3)
         return fail2(i, "bad-hash", `Entry ${i} was edited: its hash does not match its content.`);
-      if (!await hmacVerify(key2, mac, ENTRY_DOMAIN + hash2))
+      if (!await hmacVerify(key2, mac, ENTRY_DOMAIN + hash3))
         return fail2(i, "bad-mac", `Entry ${i} has a bad MAC. The key is wrong or the entry was rewritten.`);
       if (entry.ts < prevTs)
         return fail2(i, "bad-time", `Entry ${i} is older than the entry before it.`);
-      prev = hash2;
+      prev = hash3;
       prevTs = entry.ts;
     }
     if (checkpoint !== void 0) {
@@ -3135,8 +3361,8 @@ ${r.data}` : ""}`);
         const size = encoder2.encode(text).length;
         if (size > this.#max)
           throw new EntryTooLargeError(`The entry has ${size} bytes. The limit is ${this.#max}.`);
-        const hash2 = await sha256Hex(text);
-        const entry = { ...body, hash: hash2, mac: await hmacHex(key2, ENTRY_DOMAIN + hash2) };
+        const hash3 = await sha256Hex(text);
+        const entry = { ...body, hash: hash3, mac: await hmacHex(key2, ENTRY_DOMAIN + hash3) };
         try {
           await this.#store.append(entry);
           return entry;
@@ -3607,6 +3833,7 @@ ${r.data}` : ""}`);
       if (running) this.showBuddy(true);
       if (s === "paused") this.pausedCard(note ?? "You took over.");
       else if (this.card?.dataset.kind === "paused") this.closeCard(void 0);
+      if (s !== "waiting") this.closeWaitCard();
       if (s === "done" && note) this.caption(note, "done");
       if ((s === "error" || s === "stopped") && note) this.caption(note, s === "error" ? "fail" : "blocked");
       if (!running) {
@@ -3710,6 +3937,20 @@ ${r.data}` : ""}`);
       });
     }
     /**
+     * The extension's in-page card while an approval waits: information only, with
+     * no Approve button. The answer is given in Foxdive's own window, which the
+     * page cannot draw over or click into. `onShow` brings that window forward.
+     */
+    waitCard(scope, text, onShow) {
+      const c = this.openCard("approval-wait", `<h3><span class="badge" data-scope="${scope}">${scope === "danger" ? "careful" : scope}</span><span class="t">Waiting for your answer in the Foxdive window</span></h3><p class="n"></p><pre class="exact"></pre><div class="row"><span class="fine">Approve or deny in the Foxdive window. Closing it denies.</span><button class="btn ok show" type="button">Show the Foxdive window</button></div>`);
+      c.querySelector(".n").textContent = "Foxdive opened a small window of its own for this. Nothing on this page can approve it.";
+      c.querySelector(".exact").textContent = text;
+      c.querySelector(".show")?.addEventListener("click", () => onShow());
+    }
+    closeWaitCard() {
+      if (this.card?.dataset.kind === "approval-wait") this.closeCard(void 0);
+    }
+    /**
      * Why a click on Approve does not count, or "" if it does: it must be a real
      * click, not in the card's first 600 ms, on a card the user could see (host
      * in the page, not faded, hidden, filtered or moved) and land on the button
@@ -3768,7 +4009,7 @@ ${r.data}` : ""}`);
     /** Where the overlay's controls are, in viewport pixels (tests click them with real input). */
     rects() {
       const out = {};
-      const pick = { approve: ".card .ok", deny: ".card .no", resume: ".card .resume", stopCard: ".card .stop2", goal: ".goal", go: ".go", stop: ".bar .stop", mic: ".mic", card: ".card", bar: ".pill", buddy: ".buddy" };
+      const pick = { showWindow: ".card .show", approve: ".card[data-kind=approval] .ok", deny: ".card .no", resume: ".card .resume", stopCard: ".card .stop2", goal: ".goal", go: ".go", stop: ".bar .stop", mic: ".mic", card: ".card", bar: ".pill", buddy: ".buddy" };
       for (const [k, sel] of Object.entries(pick)) {
         const e = this.root.querySelector(sel);
         if (!e) continue;
@@ -4828,6 +5069,65 @@ ${text}
     }
   };
 
+  // web/src/approval-window.ts
+  var current = null;
+  function askInWindow(a, host, pageUrl) {
+    current?.done(false);
+    return new Promise((resolve2) => {
+      const win = document.createElement("section");
+      win.className = "fxwin";
+      win.id = "fxwin";
+      win.dataset.id = a.id;
+      win.setAttribute("role", "dialog");
+      win.setAttribute("aria-label", "Foxdive approval window");
+      const bar = document.createElement("div");
+      bar.className = "fxwin-bar";
+      const icon = Object.assign(document.createElement("img"), { src: "icon-32.png", alt: "", width: 16, height: 16 });
+      const title = Object.assign(document.createElement("span"), { textContent: "Foxdive \u2014 approve?" });
+      const url = Object.assign(document.createElement("span"), { className: "fxwin-url", textContent: "extension window \xB7 approve.html" });
+      const close = Object.assign(document.createElement("button"), { type: "button", className: "fxwin-close", textContent: "\xD7", title: "Close (denies)" });
+      close.setAttribute("aria-label", "Close the approval window (denies)");
+      bar.append(icon, title, url, close);
+      const body = document.createElement("div");
+      body.className = "fxwin-body";
+      win.append(bar, body);
+      document.body.append(win);
+      let remove = () => {
+      };
+      const done = (yes) => {
+        if (current?.el !== win) return;
+        current = null;
+        remove();
+        win.remove();
+        resolve2(yes);
+      };
+      current = { el: win, done };
+      close.addEventListener("click", () => done(false));
+      remove = renderApproval(body, approvalView(a, host, pageUrl), done, { focus: "element" });
+    });
+  }
+  function focusWindow() {
+    const w = current?.el;
+    if (!w) return;
+    w.classList.remove("flash");
+    void w.offsetWidth;
+    w.classList.add("flash");
+    w.querySelector(".fx-approve")?.focus();
+  }
+  function closeWindow() {
+    current?.done(false);
+  }
+  function windowUI() {
+    const w = current?.el;
+    if (!w) return null;
+    const rects = {};
+    for (const [k, sel] of Object.entries({ window: ".fxwin-body", approve: "#approve", deny: "#deny", close: ".fxwin-close" })) {
+      const r = (sel === ".fxwin-body" ? w : w.querySelector(sel))?.getBoundingClientRect();
+      if (r && r.width) rects[k] = [r.x, r.y, r.width, r.height];
+    }
+    return { id: w.dataset.id ?? "", text: w.querySelector(".fx-approve").innerText, rects };
+  }
+
   // web/src/frame.ts
   var now = () => performance.now();
   var FrameTab = class {
@@ -4948,7 +5248,15 @@ ${text}
         },
         navigate: async () => ({ ok: false, note: "The demo sites are single pages; there is nothing else to open here." }),
         tab: async () => ({ ok: false, note: "Tabs are not driven in the web demo; the extension opens and closes real tabs." }),
-        approve: (a) => human(base.approve(a)),
+        // The site only shows "waiting"; the yes or no is given in the approval window.
+        approve: (a) => human((async () => {
+          this.runtime.overlay.waitCard(a.risk.scope, a.text, () => this.h.showApproval());
+          try {
+            return await this.h.approve(a, this);
+          } finally {
+            this.runtime.overlay.closeWaitCard();
+          }
+        })()),
         ask: (q) => human(base.ask(q))
       };
     }
@@ -5277,7 +5585,9 @@ render();
           if (t === active) renderStats(s);
         },
         onSubmit: (goal, t) => void runText(goal, t),
-        onMic: (down, t) => mic(down, t)
+        onMic: (down, t) => mic(down, t),
+        approve: (a, t) => askInWindow(a, t.site.host, `https://${t.site.host}${t.site.path}`),
+        showApproval: () => focusWindow()
       });
       tabs.set(site.id, tab);
     }
@@ -5475,6 +5785,7 @@ render();
       renderPrompt();
     }, 120);
     if (e.type === "approval" && matchMedia("(max-width: 700px)").matches) openSheet(false);
+    if (e.type === "finish" || e.type === "state" && (e.state === "stopped" || e.state === "done" || e.state === "error")) closeWindow();
   }
   async function showLog(verify3 = false) {
     const entries = await trail.entries();
@@ -5642,7 +5953,7 @@ render();
     ui: () => {
       const ov = active.runtime.overlay;
       const r = active.frame.getBoundingClientRect();
-      return { frame: [r.x, r.y, r.width, r.height], rects: ov.rects(), card: ov.cardText(), captions: ov.captionText(), state: ov.current, goal: ov.getGoal(), agent: active.agent?.current ?? null };
+      return { frame: [r.x, r.y, r.width, r.height], rects: ov.rects(), card: ov.cardText(), captions: ov.captionText(), state: ov.current, goal: ov.getGoal(), agent: active.agent?.current ?? null, approval: windowUI() };
     },
     stats: () => active.stats,
     result: () => active.stats?.result ?? null,

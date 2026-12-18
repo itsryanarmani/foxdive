@@ -32,7 +32,8 @@ async function suite(name, make, list) {
       const t0 = Date.now();
       let r;
       try {
-        r = await checks[c]();
+        // A stuck check fails instead of hanging the run.
+        r = await Promise.race([checks[c](), new Promise((_, no) => setTimeout(() => no(new Error("check took over 120 s")), 120_000).unref())]);
         r.ok = JSON.stringify(r.actual) === JSON.stringify(r.expected);
       } catch (e) {
         r = { ok: false, error: String(e?.stack ?? e).slice(0, 800) };

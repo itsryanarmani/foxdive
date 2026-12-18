@@ -31,7 +31,7 @@ const noLinkedom = {
 const common = { bundle: true, logLevel: "warning", target: ["firefox140", "chrome116"], legalComments: "inline", plugins: [noLinkedom], external: ["./browser-model.js"], define: { "process.env.NODE_ENV": '"production"' } };
 const t0 = Date.now();
 await build({ ...common, entryPoints: ["extension/content.ts"], outfile: `${out}/content.js`, format: "iife" });
-await build({ ...common, entryPoints: ["extension/background.ts", "extension/options.ts", "extension/voice.ts", "extension/offscreen.ts"], outdir: out, format: "esm" });
+await build({ ...common, entryPoints: ["extension/background.ts", "extension/options.ts", "extension/voice.ts", "extension/approve.ts", "extension/offscreen.ts"], outdir: out, format: "esm" });
 await build({ ...common, external: [], entryPoints: ["extension/browser-model.ts"], outfile: `${out}/browser-model.js`, format: "esm", loader: { ".wasm": "file" } });
 for (const f of readdirSync("extension")) {
   if (/\.(html|css)$/.test(f)) cpSync(`extension/${f}`, `${out}/${f}`);

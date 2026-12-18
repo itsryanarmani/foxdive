@@ -1,5 +1,6 @@
 // E2E for the web demo, from file:// in Playwright Chromium. Every goal,
-// approve and deny (real mouse clicks: the overlay ignores synthetic ones),
+// approve and deny in the approval window drawn outside the site's iframe
+// (real mouse clicks: it ignores synthetic ones),
 // takeover with the real mouse, Esc Esc, the injection shield, log tamper,
 // 1440 px and 390 px, the FOTW wrapper, and no console errors.
 // Writes web/e2e.json and web/shots/*.png (1600×1000 @2x; mobile at 390×844 @2x).
@@ -67,6 +68,44 @@ async function clickOverlay(page, key) {
 /** Mouse parked off the page, so it does not take over by accident. */
 const park = (page) => page.mouse.move(2, 2);
 
+/** A real click in the approval window (it is outside the site's iframe, in page pixels). */
+async function clickAt(page, r) {
+  const x = r[0] + r[2] / 2;
+  const y = r[1] + r[3] / 2;
+  await page.mouse.move(x - 20, y - 6);
+  await page.mouse.move(x, y, { steps: 3 });
+  await page.mouse.click(x, y);
+}
+
+/**
+ * Answers each approval window as it opens, as a reader would: waits 700 ms
+ * (Approve ignores its first 600 ms), then a real click. decide(text) → true
+ * approves. onWindow(window) runs before the click (screenshots).
+ */
+function autoAnswer(page, decide = () => true, onWindow = async () => {}) {
+  let on = true;
+  const seen = new Set();
+  const texts = [];
+  const loop = (async () => {
+    while (on) {
+      const a = await ui(page).then((u) => u.approval, () => null);
+      if (a && !seen.has(a.id)) {
+        seen.add(a.id);
+        await sleep(700);
+        const w = (await ui(page)).approval;
+        if (w?.id === a.id) {
+          texts.push(w.text);
+          await onWindow(w);
+          await clickAt(page, w.rects[decide(w.text) ? "approve" : "deny"]);
+          await park(page);
+        }
+      }
+      await sleep(50);
+    }
+  })();
+  return { texts, async stop() { on = false; await loop; } };
+}
+
 async function check(name, fn) {
   const t0 = Date.now();
   let r;
@@ -89,21 +128,25 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
 
   await check("goal1 tickets (chip, real click)", async () => {
     await demo(page, "d.setSpeed('normal')");
+    const aa = autoAnswer(page);
     await page.click("#chip-tickets");
     await park(page);
     await until(async () => ((await demo(page, "d.stats()"))?.steps.length ?? 0) >= 3);
     await sleep(150);
     await shot(page, "hero.png");
     const r = await result(page);
+    await aa.stop();
     const cart = (await demo(page, "d.page()")).cart;
-    return { expected: { ok: true, cart: "2" }, actual: { ok: r.ok, cart }, info: { summary: r.summary, steps: r.steps } };
+    return { expected: { ok: true, cart: "2", pickAsked: true }, actual: { ok: r.ok, cart, pickAsked: aa.texts.some((t) => t.includes("picks an option") && t.includes("2")) }, info: { summary: r.summary, steps: r.steps } };
   });
 
   await check("speed HUD (instant, measured in the page)", async () => {
     await demo(page, "d.setSpeed('instant')");
+    const aa = autoAnswer(page);
     await page.click("#chip-tickets");
     await park(page);
     const r = await result(page);
+    await aa.stop();
     const s = await demo(page, "d.stats()");
     const own = s.steps.map((x) => x.perceiveMs + x.classifyMs + x.actMs);
     const tiles = await page.evaluate(() => ["k-step", "k-sps", "k-first", "k-look"].map((id) => document.getElementById(id).textContent));
@@ -121,32 +164,33 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
   await demo(page, "d.setSpeed('fast')");
 
   await check("goal2 form → send approval → Deny", async () => {
+    // Typing and the seat pick ask too (the task is tainted from its first look): approve those, deny the send.
+    const isSend = (t) => /Send booking request/.test(t);
+    let u = null;
+    const aa = autoAnswer(page, (t) => !isSend(t), async (w) => {
+      if (!isSend(w.text)) return;
+      u = await ui(page);
+      await shot(page, "approval.png");
+    });
     await page.click("#chip-form");
     await park(page);
-    const u = await until(async () => { const x = await ui(page); return x.card?.kind === "approval" ? x : null; });
-    await sleep(250);
-    await shot(page, "approval.png");
-    await clickOverlay(page, "deny");
-    await park(page);
     const r = await result(page);
+    await aa.stop();
     const p = await demo(page, "d.page()");
     const k = await kinds(page);
     return {
-      expected: { cardIsSend: true, cardShowsData: true, ok: true, sent: "0", filled: true, saidNo: true, denyLogged: true },
-      actual: { cardIsSend: /Approve sending this/.test(u.card.text), cardShowsData: u.card.text.includes("sam.rivera@example.com") && u.card.text.includes("skylark-air.example/booking/request"), ok: r.ok, sent: p.sent, filled: p.values.includes("Rivera") && p.values.includes("Window"), saidNo: /you said no/i.test(r.summary), denyLogged: k.includes("user.deny") },
-      info: { card: u.card.text.slice(0, 400), summary: r.summary },
+      expected: { windowIsSend: true, windowShowsData: true, pageCardOnlyWaits: true, typingAsked: 6, ok: true, sent: "0", filled: true, saidNo: true, denyLogged: true },
+      actual: { windowIsSend: /Approve sending this/.test(u?.approval?.text ?? ""), windowShowsData: !!u?.approval?.text.includes("sam.rivera@example.com") && u.approval.text.includes("skylark-air.example/booking/request"), pageCardOnlyWaits: u?.card?.kind === "approval-wait" && !u.rects.approve, typingAsked: aa.texts.filter((t) => !isSend(t)).length, ok: r.ok, sent: p.sent, filled: p.values.includes("Rivera") && p.values.includes("Window"), saidNo: /you said no/i.test(r.summary), denyLogged: k.includes("user.deny") },
+      info: { window: u?.approval?.text.slice(0, 400), summary: r.summary },
     };
   });
 
   await check("goal2 form → send approval → Approve", async () => {
+    const aa = autoAnswer(page);
     await page.click("#chip-form");
     await park(page);
-    await until(async () => (await ui(page)).card?.kind === "approval");
-    // Approve ignores clicks in the card's first 600 ms (clickjacking), so wait as a reader would.
-    await sleep(700);
-    await clickOverlay(page, "approve");
-    await park(page);
     const r = await result(page);
+    await aa.stop();
     const p = await demo(page, "d.page()");
     const k = await kinds(page);
     return { expected: { ok: true, sent: "1", approveLogged: true }, actual: { ok: r.ok, sent: p.sent, approveLogged: k.includes("user.approve") }, info: { summary: r.summary } };
@@ -184,6 +228,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
 
   await check("voice: sample transcript, acts before the sentence ends", async () => {
     await demo(page, "d.setSpeed('fast')");
+    const aa = autoAnswer(page);
     await page.click("#chip-tickets"); // a fresh tickets tab
     await result(page);
     const box = await page.locator("#talk").boundingBox();
@@ -203,6 +248,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
     await park(page);
     await until(async () => !(await page.evaluate(() => document.getElementById("talk").classList.contains("on"))), 10000);
     const r = await result(page);
+    await aa.stop();
     const k = await kinds(page);
     const cart = (await demo(page, "d.page()")).cart;
     return {
@@ -217,6 +263,7 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
     await page.click("#chip-tickets");
     await park(page);
     await until(async () => ["acting", "thinking"].includes((await ui(page)).agent) && ((await demo(page, "d.stats()"))?.steps.length ?? 0) >= 1);
+    let aa = null;
     const u0 = await ui(page);
     const t0 = Date.now();
     await page.mouse.move(u0.frame[0] + 300, u0.frame[1] + 300);
@@ -227,7 +274,9 @@ const shot = (page, name) => page.screenshot({ path: join(SHOTS, name) });
     await shot(page, "takeover.png");
     await clickOverlay(page, "resume");
     await park(page);
+    aa = autoAnswer(page);
     const r = await result(page);
+    await aa.stop();
     const k = await kinds(page);
     return { expected: { paused: true, ok: true, cart: "2", logged: true }, actual: { paused: u.agent === "paused", ok: r.ok, cart: (await demo(page, "d.page()")).cart, logged: k.includes("user.takeover") && k.includes("user.resume") }, info: { pauseMs, card: u.card.text } };
   });
@@ -293,11 +342,13 @@ await check("layout at 1440×900", async () => {
 });
 
 // --- Phone, 390 px ---------------------------------------------------------------
-await check("phone 390×844: bottom sheet, goal runs, approval fits", async () => {
+await check("phone 390×844: bottom sheet, goal runs, approval window fits", async () => {
   const { ctx, page } = await open({ width: 390, height: 844 }, "voice=sample&speed=fast", 2);
   const before = await page.evaluate(() => ({ overflowX: document.documentElement.scrollWidth > innerWidth, sheetH: Math.round(document.getElementById("panel").getBoundingClientRect().height) }));
+  const aa = autoAnswer(page);
   await page.click("#chip-tickets");
   const r = await result(page);
+  await aa.stop();
   const cart = (await demo(page, "d.page()")).cart;
   await sleep(200);
   await page.screenshot({ path: join(SHOTS, "mobile.png") });
@@ -308,17 +359,21 @@ await check("phone 390×844: bottom sheet, goal runs, approval fits", async () =
   await page.click("#handle");
   await sleep(350);
   await page.locator("#chip-form").scrollIntoViewIfNeeded();
+  // Approve the typing, check that the send window fits the phone, then deny it.
+  let fits = false;
+  const isSend = (t) => /Send booking request/.test(t);
+  const ab = autoAnswer(page, (t) => !isSend(t), async (w) => {
+    if (!isSend(w.text)) return;
+    const r = w.rects.window;
+    fits = r[0] >= 0 && r[0] + r[2] <= 391 && r[1] >= 0 && r[1] + r[3] <= 845 && !!w.rects.approve && !!w.rects.deny && w.rects.approve[1] + w.rects.approve[3] <= 845;
+    await page.screenshot({ path: join(SHOTS, "mobile-approval.png") });
+  });
   await page.click("#chip-form");
-  const u = await until(async () => { const x = await ui(page); return x.card?.kind === "approval" ? x : null; });
-  await sleep(250);
-  const card = u.rects.card;
-  const fits = card[0] >= 0 && card[0] + card[2] <= u.frame[2] + 1 && u.rects.approve && u.rects.deny;
-  await page.screenshot({ path: join(SHOTS, "mobile-approval.png") });
-  await clickOverlay(page, "deny");
   const r2 = await result(page);
+  await ab.stop();
   const sent = (await demo(page, "d.page()")).sent;
   await ctx.close();
-  return { expected: { overflowX: false, sheetCollapsed: true, ok: true, cart: "2", sheetOpens: true, cardFits: true, denied: "0" }, actual: { overflowX: before.overflowX, sheetCollapsed: before.sheetH <= 64, ok: r.ok, cart, sheetOpens: open1 > 300, cardFits: !!fits, denied: r2.ok ? sent : "not ok" }, info: { sheetOpenPx: open1 } };
+  return { expected: { overflowX: false, sheetCollapsed: true, ok: true, cart: "2", sheetOpens: true, windowFits: true, denied: "0" }, actual: { overflowX: before.overflowX, sheetCollapsed: before.sheetH <= 64, ok: r.ok, cart, sheetOpens: open1 > 300, windowFits: fits, denied: r2.ok ? sent : "not ok" }, info: { sheetOpenPx: open1 } };
 });
 
 // --- The FOTW wrapper ----------------------------------------------------------

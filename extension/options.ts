@@ -96,7 +96,7 @@ function bind() {
   $("speak").addEventListener("change", async (e) => { s = await saveSettings({ speak: (e.target as HTMLInputElement).checked }); });
   $("speculate").addEventListener("change", async (e) => { s = await saveSettings({ speculate: (e.target as HTMLInputElement).checked }); });
   $("instructions").addEventListener("change", async (e) => { s = await saveSettings({ instructions: (e.target as HTMLTextAreaElement).value.slice(0, 1500) }); });
-  $("mic").addEventListener("click", () => void api.windows.create({ url: api.runtime.getURL("voice.html"), type: "popup", width: 420, height: 300 }));
+  $("mic").addEventListener("click", () => void (api.windows ? api.windows.create({ url: api.runtime.getURL("voice.html"), type: "popup", width: 420, height: 300 }) : api.tabs.create({ url: api.runtime.getURL("voice.html") })));
   $("test").addEventListener("click", testModel);
   $("addFact").addEventListener("submit", async (e) => {
     e.preventDefault();

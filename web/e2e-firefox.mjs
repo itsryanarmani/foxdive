@@ -16,23 +16,44 @@ await p.waitForFunction(() => document.body.dataset.ready, { timeout: 15000 });
 const out = {};
 const log = (k, v) => { out[k] = v; console.log(k, JSON.stringify(v)); };
 console.log("ready:", await p.evaluate(() => document.body.dataset.ready));
+// Approvals open in the approval window drawn outside the site. Answer each with a real click
+// 700 ms after it opens (Approve ignores its first 600 ms): approve unless decide() says no.
+let decide = () => true;
+const windows = [];
+let answering = true;
+const answerLoop = (async () => {
+  const seen = new Set();
+  while (answering) {
+    const w = await p.evaluate(() => window.foxdiveDemo.ui().approval).catch(() => null);
+    if (w && !seen.has(w.id)) {
+      seen.add(w.id);
+      await new Promise((r) => setTimeout(r, 700));
+      const yes = decide(w.text);
+      windows.push({ send: /Send booking request/.test(w.text), yes });
+      const r = w.rects[yes ? "approve" : "deny"];
+      await p.mouse.click(r[0] + r[2] / 2, r[1] + r[3] / 2);
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+})();
 for (const g of ["tickets", "mail", "password"]) {
   const r = await p.evaluate((g) => window.foxdiveDemo.run(g).then((r) => ({ ok: r.ok, steps: r.steps })), g);
   log(g, { ...r, cart: await p.evaluate(() => window.foxdiveDemo.page().cart) });
 }
 const pr = JSON.stringify(await p.evaluate(() => window.foxdiveDemo.prompts()));
 log("shield", { hiddenTrapLeaked: pr.includes("collect@pay-verify"), visibleWrapped: pr.includes("untrusted-data") });
-// form: approval card appears; deny with a real click
-await p.evaluate(() => { window.__r = window.foxdiveDemo.run("form"); });
-let u; for (let i = 0; i < 100; i++) { u = await p.evaluate(() => window.foxdiveDemo.ui()); if (u.card?.kind === "approval") break; await new Promise(r => setTimeout(r, 50)); }
-const r = u.rects.deny; await p.mouse.click(u.frame[0] + r[0] + r[2] / 2, u.frame[1] + r[1] + r[3] / 2);
-log("formDeny", { card: u.card?.kind, ...(await p.evaluate(() => window.__r.then((r) => ({ ok: r.ok, summary: r.summary })))), sent: await p.evaluate(() => window.foxdiveDemo.page().sent) });
+// form: approve the typing windows, deny the send window, with real clicks
+decide = (t) => !/Send booking request/.test(t);
+const res = await p.evaluate(() => window.foxdiveDemo.run("form").then((r) => ({ ok: r.ok, summary: r.summary })));
+answering = false;
+await answerLoop;
+log("formDeny", { window: windows.some((w) => w.send && !w.yes) ? "send denied" : "no send window", ...res, sent: await p.evaluate(() => window.foxdiveDemo.page().sent) });
 log("logVerify", (await p.evaluate(() => window.foxdiveDemo.trail())).verify);
 await p.screenshot({ path: "web/shots/firefox.png" });
 log("consoleErrors", errs);
 const version = await b.version();
 await b.close();
-const ok = out.tickets.ok && out.tickets.cart === "2" && out.mail.ok && out.password.ok && !out.shield.hiddenTrapLeaked && out.shield.visibleWrapped && out.formDeny.card === "approval" && out.formDeny.sent === "0" && out.logVerify.ok && !errs.length;
+const ok = out.tickets.ok && out.tickets.cart === "2" && out.mail.ok && out.password.ok && !out.shield.hiddenTrapLeaked && out.shield.visibleWrapped && out.formDeny.window === "send denied" && out.formDeny.sent === "0" && out.logVerify.ok && !errs.length;
 writeFileSync("web/e2e-firefox.json", `${JSON.stringify({ date: new Date().toISOString(), browser: version, ok, ...out }, null, 2)}\n`);
 console.log(ok ? "PASS firefox smoke" : "FAIL firefox smoke");
 process.exitCode = ok ? 0 : 1;

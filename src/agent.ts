@@ -1,10 +1,11 @@
 // The agent loop. Perceive (numbered DOM snapshot) → stream the planner reply
 // → run each action the moment its JSON closes → re-perceive as a diff →
-// next turn. Sends, payments and deletes pass through foxgate first. Once the
-// task has read page data (read, extract, ask, or a tab it did not open), it is
-// tainted: navigating, opening tabs, typing and clicks that leave the site ask
-// first too, so page text cannot carry data out. The user can take over
-// (pause), resume, or stop (Esc Esc) at any time.
+// next turn. Sends, payments and deletes pass through foxgate first. Every look
+// at a page puts page text in the model's context, so a task is tainted from its
+// first observation: opening a URL that is not exactly a link on the page or in
+// the goal, typing, picking, dragging, and clicks on another site than the one
+// the task started on ask first too, so page text cannot carry data out. The
+// user can take over (pause), resume, or stop (Esc Esc) at any time.
 import { createSafety, mask, type Approval, type Safety } from "./safety.js";
 import { ActionStream, pointTags, stripTags, type Parsed } from "./stream.js";
 import { firstMessages, nextUserMessage } from "./prompt.js";
@@ -84,8 +85,12 @@ export class Agent {
   private stopped = false;
   private tookOver = false;
   private holding: { promise: Promise<void>; release: () => void } | null = null;
-  /** The task has seen page data (read, extract, ask, a foreign tab): actions that can carry it out ask first. */
+  /** The task has seen page data (from its first observation on): actions that can carry it out ask first. */
   private tainted = false;
+  /** Origin of the page the task first looked at. Clicks on other origins ask while tainted. */
+  private firstOrigin: string | null = null;
+  /** The page as last seen: its URL and the full hrefs of its links. */
+  private page: { url: string; links: string[] } = { url: "", links: [] };
   readonly safety: Safety;
   goal = "";
 
@@ -182,12 +187,16 @@ export class Agent {
     let summary = "";
     let ok = false;
     let emptyTurns = 0;
+    this.tainted = false;
+    this.firstOrigin = null;
+    this.page = { url: "", links: [] };
     void o.trail?.add("user.goal", { goal, provider: o.provider.id });
     this.setState("thinking");
     try {
       const facts = (await o.memory?.recall(goal).catch(() => [])) ?? [];
       let tp = this.now();
       let seen = await o.driver.observe(true);
+      this.look(seen.obs);
       timings.perceiveMs.push(this.now() - tp);
       this.emit({ type: "observe", obs: seen.obs });
       this.logShield(seen.shield);
@@ -297,6 +306,7 @@ export class Agent {
         }
         tp = this.now();
         seen = await o.driver.observe(this.state === "paused");
+        this.look(seen.obs);
         timings.perceiveMs.push(this.now() - tp);
         this.emit({ type: "observe", obs: seen.obs });
         this.logShield(seen.shield);
@@ -304,6 +314,7 @@ export class Agent {
         // Keep the prompt short: after a few turns, start over from a full page with a summary.
         if (messages.length > 9) {
           const full = await o.driver.observe(true);
+          this.look(full.obs);
           messages = [...firstMessages({ goal, page: full.obs.text, tabs: full.tabs, instructions: o.instructions, facts })];
           messages.push({ role: "assistant", content: "(earlier steps)" }, nextUserMessage(history.slice(-12), "Page is above.", full.tabs));
         } else {
@@ -332,6 +343,17 @@ export class Agent {
     } finally {
       this.turnCtl = null;
     }
+  }
+
+  /** Records what the model just saw. From the first look on, the task is tainted. */
+  private look(obs: Observation) {
+    const snap = obs.snapshot as Partial<Observation["snapshot"]> | undefined;
+    const url = snap?.url ?? this.page.url;
+    // "same": nothing changed, so the links are the ones seen before.
+    const links = obs.kind === "same" ? (url === this.page.url ? this.page.links : []) : (snap?.links ?? []);
+    this.page = { url, links };
+    if (this.firstOrigin === null) this.firstOrigin = originOf(url);
+    this.tainted = true;
   }
 
   private logShield(s?: ShieldSummary | null) {
@@ -401,13 +423,17 @@ export class Agent {
         risk = this.taintRisk(a, seen);
         this.emit({ type: "action", action: a, risk, step: 0 });
         let run = a;
+        await d.fly(a);
+        // The user took over while the buddy flew there: do not act, and do not ask either.
+        if (this.stopped) throw new Stopped();
+        if (this.tookOver) {
+          results.push(`${a.tool}: skipped, the user took over.`);
+          return;
+        }
         if (risk.scope !== "read" && risk.scope !== "fill") {
-          await d.fly(a);
           const v = await this.safety.check(a, risk, host);
           if (!v.ok) return this.blocked(a, risk, v.reason, results);
           run = v.action;
-        } else {
-          await d.fly(a);
         }
         d.caption(risk.sensitive ? actionLabel({ ...a, text: mask(a.text ?? "") }) : label, "act");
         r = await d.act(run, risk.scope === "read" || risk.scope === "fill" ? undefined : seen);
@@ -444,16 +470,56 @@ export class Agent {
       return { risk: { scope: "send", why: "switches to a tab this task did not open, so Foxdive would read it", target: info.url }, taints: true };
     }
     if (!this.tainted) return { risk: look };
-    return { risk: { scope: "send", why: "opens a page after reading page data; the address can carry that data out", target: a.url ?? "" } };
+    // A link the page shows, or a URL the user typed in the goal, exactly: the model cannot have put data in it.
+    if (this.knownURL(a.url ?? "")) return { risk: look };
+    return { risk: { scope: "send", why: "opens an address that is not a link on this page or in your goal; the address can carry page data out", target: a.url ?? "" } };
   }
 
-  /** After the task has read page data, typing and clicks that leave the site ask first. */
+  /** True if `url` is, after URL normalisation, exactly a link in the current snapshot or a URL in the goal. */
+  private knownURL(url: string): boolean {
+    const want = normURL(url, this.page.url);
+    if (!want) return false;
+    for (const u of this.page.links) if (normURL(u) === want) return true;
+    for (const u of goalURLs(this.goal)) if (normURL(u) === want) return true;
+    return false;
+  }
+
+  /** While tainted: typing, picking, dragging, clicks that leave the site and clicks on another site than the first one ask first. */
   private taintRisk(a: Action, r: Risk): Risk {
     if (!this.tainted || (r.scope !== "read" && r.scope !== "fill")) return r;
-    if (a.tool === "type") return { ...r, scope: "send", why: "types text after reading page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
-    if (r.leaves) return { ...r, scope: "send", why: "leaves this site after reading page data", target: r.leaves };
+    if (a.tool === "type") return { ...r, scope: "send", why: "types text the model chose after seeing page data", fields: [{ name: "Text", value: r.sensitive ? mask(a.text ?? "") : a.text ?? "" }] };
+    if (a.tool === "select") return { ...r, scope: "send", why: "picks an option the model chose after seeing page data", fields: [{ name: "Option", value: a.option ?? a.text ?? "" }] };
+    if (a.tool === "drag") return { ...r, scope: "send", why: "drags an element after seeing page data", fields: [{ name: "Drop on", value: `[${a.to ?? "?"}]` }] };
+    if (r.leaves) return { ...r, scope: "send", why: "leaves this site after seeing page data", target: r.leaves };
+    const here = originOf(this.page.url);
+    if ((a.tool === "click" || (a.tool === "press" && r.fingerprint)) && here !== this.firstOrigin) {
+      return { ...r, scope: "send", why: `${a.tool === "click" ? "clicks" : "presses Enter"} on ${here || "a page"}, not the site this task started on (${this.firstOrigin || "unknown"})`, target: this.page.url };
+    }
     return r;
   }
+}
+
+function originOf(url: string): string {
+  try { return new URL(url).origin; } catch { return ""; }
+}
+
+/** The URL in its normal form (http and https only), or null. */
+export function normURL(url: string, base?: string): string | null {
+  try {
+    const u = new URL(url, base || undefined);
+    return /^https?:$/.test(u.protocol) ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** URLs the user typed in the goal: full ones, and bare hosts or host/paths (as https). */
+export function goalURLs(goal: string): string[] {
+  const out: string[] = [];
+  const trim = (t: string) => t.replace(/[.,;:!?)\]}'"»”’]+$/, "");
+  for (const m of goal.matchAll(/\bhttps?:\/\/[^\s<>"'`]+/gi)) out.push(trim(m[0]));
+  for (const m of goal.matchAll(/(?<![\w@./:-])((?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s<>"'`]*)?)/gi)) out.push(`https://${trim(m[1] ?? "")}`);
+  return out;
 }
 
 export function actionLabel(a: Action): string {

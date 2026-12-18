@@ -35,7 +35,18 @@ export async function firefoxAdapter({ shots, headless = true, extension = resol
       const { settings } = await browser.storage.local.get("settings");
       await browser.storage.local.set({ settings: { ...settings, ...p } });
     }, patch),
-    front: (p) => p.bringToFront(),
+    // BiDi cannot activate privileged (moz-extension:) contexts; Foxdive opens its approval window focused anyway.
+    front: (p) => p.bringToFront().catch((e) => { if (!/privileged scope/.test(String(e))) throw e; }),
+    // BiDi reports moz-extension: pages (the approval window) as about:blank; ask the page itself.
+    async pages() {
+      const out = [];
+      for (const p of await fox.browser.pages()) {
+        let href = p.url();
+        if (href === "about:blank") href = await Promise.race([p.evaluate(() => location.href), new Promise((r) => setTimeout(() => r(href), 500))]).catch(() => href);
+        out.push(href === p.url() ? p : new Proxy(p, { get: (t, k) => (k === "url" ? () => href : typeof t[k] === "function" ? t[k].bind(t) : t[k]) }));
+      }
+      return out;
+    },
     async shot(p, name) {
       if (shots) await p.screenshot({ path: join(shots, `firefox-${name}.png`) });
     },

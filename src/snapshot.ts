@@ -161,6 +161,7 @@ export function createPerceiver(doc: Document): Perceiver {
     const seen = new Set<Element>();
     const els: El[] = [];
     const off: El[] = [];
+    const full = new Map<El, string>();
     let shielded = 0;
     for (const e of doc.querySelectorAll(INTERACTIVE)) {
       if (seen.has(e) || e.closest(OVERLAY_TAG)) continue;
@@ -203,6 +204,7 @@ export function createPerceiver(doc: Document): Perceiver {
         try {
           const u = new URL(href);
           el.href = u.origin === win.location.origin ? `${u.pathname}${u.search}${u.hash}` : clip(href, 60);
+          full.set(el, href);
         } catch { /* not a URL */ }
       }
       if ((e as HTMLButtonElement).disabled || e.getAttribute("aria-disabled") === "true") el.disabled = true;
@@ -227,6 +229,7 @@ export function createPerceiver(doc: Document): Perceiver {
       url: win.location.href,
       title: clip(doc.title, 80),
       els: all,
+      links: all.flatMap((e) => (full.has(e) ? [full.get(e) as string] : [])),
       context,
       viewport: { w: vw, h: vh, scrollY: Math.round(win.scrollY), scrollH: doc.documentElement.scrollHeight },
       ms: Math.round((performance.now() - t0) * 100) / 100,

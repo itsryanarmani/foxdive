@@ -85,7 +85,9 @@ if (!window.__foxdive) {
       case "caption": rt.caption(String(m.text), m.kind as string | undefined); return answer(true);
       case "say": rt.say(String(m.text)); return answer(true);
       case "state": rt.setState(m.state as never, m.note as string | undefined); return answer(true);
-      case "approve": return answer(rt.approve(String(m.scope), String(m.text)));
+      // Information only: the yes or no is given in Foxdive's own approval window.
+      case "approve-wait": rt.overlay.waitCard(String(m.scope), String(m.text), () => void send({ op: "approval-focus" })); return answer(true);
+      case "approve-wait-done": rt.overlay.closeWaitCard(); return answer(true);
       case "ask": return answer(rt.ask(String(m.question)));
       case "toggle": rt.overlay.toggleBar(); return answer(true);
       case "open-bar": rt.overlay.openBar(false); if (m.goal) rt.overlay.setGoal(String(m.goal)); return answer(true);

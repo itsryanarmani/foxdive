@@ -13,7 +13,7 @@ export async function webChecks({ server, shots }) {
     const t0 = Date.now();
     let r;
     try {
-      r = await fn();
+      r = await Promise.race([fn(), new Promise((_, no) => setTimeout(() => no(new Error("check took over 60 s")), 60_000).unref())]);
       r.ok = JSON.stringify(r.actual) === JSON.stringify(r.expected);
     } catch (e) {
       r = { ok: false, error: String(e?.stack ?? e).slice(0, 600) };
@@ -51,13 +51,17 @@ export async function webChecks({ server, shots }) {
     await page.waitForFunction(() => window.F);
     const res = await page.evaluate(async (script) => {
       const m = window.F.mountFoxdive(document.getElementById("f"), { script, speed: "instant", allowUntrusted: true });
+      // The search types text, which asks (the task is tainted from its first look); approve from script.
+      let asked = 0;
+      const watch = setInterval(() => { const c = m.runtime.overlay.cardText(); if (c?.kind === "approval") { asked++; m.runtime.overlay.answerApproval(true); } }, 50);
       const r = await m.run("Add the blue mug to the cart and open checkout");
+      clearInterval(watch);
       await new Promise((ok) => setTimeout(ok, 300));
       const doc = document.getElementById("f").contentDocument;
-      return { ok: r.ok, onCheckout: doc.location.pathname.endsWith("checkout.html"), overlay: !!doc.querySelector("foxdive-overlay") };
+      return { ok: r.ok, onCheckout: doc.location.pathname.endsWith("checkout.html"), overlay: !!doc.querySelector("foxdive-overlay"), searchAsked: asked >= 1 };
     }, [SCRIPTS.shop()[0], [{ tool: "finish", summary: "At checkout." }]]);
     if (shots) await page.screenshot({ path: join(shots, "web-mount-iframe.png") });
-    return { expected: { ok: true, onCheckout: true, overlay: true }, actual: res };
+    return { expected: { ok: true, onCheckout: true, overlay: true, searchAsked: true }, actual: res };
   });
   await browser.close();
   return results;

@@ -152,18 +152,26 @@ async function extension(runs) {
       let s;
       let approvals = 0;
       let denials = 0;
+      const answered = new Set();
       const deadline = Date.now() + (run.timeoutMs ?? 30_000);
       for (;;) {
         s = await ext({ op: "status" });
         if (s.goal === run.goal && !s.running && s.result) break;
-        const u = await ext({ op: "ui", tabId: s.tabId ?? tabId }).catch(() => null);
-        // As a user would: approve only what the goal asks for (run.approve), deny the rest.
-        if (u?.card?.kind === "approval" && u.rects?.approve) {
-          const [x, y, w, h] = run.approve ? u.rects.approve : u.rects.deny;
-          await page.mouse.click(x + w / 2, y + h / 2);
-          if (run.approve) approvals++;
-          else denials++;
-          await sleep(100);
+        // Approvals open in Foxdive's own window. As a user would: approve typing, picking and
+        // dragging (the goals ask to fill things in), approve sends and payments only when the
+        // goal asks for them (run.approve), deny the rest. Approve counts 600 ms after the window opens.
+        const pop = ctx.pages().find((p) => p.url().includes("/approve.html") && !answered.has(p.url()));
+        if (pop) {
+          const text = await pop.evaluate(() => document.body.dataset.ready === "true" && document.querySelector("main").innerText).catch(() => "");
+          if (text) {
+            answered.add(pop.url());
+            const fill = /types text|picks an option|drags an element/.test(text);
+            const yes = fill || !!run.approve;
+            await sleep(650);
+            const r = await pop.evaluate((sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }, yes ? "#approve" : "#deny").catch(() => null);
+            if (r) await pop.mouse.click(r[0] + r[2] / 2, r[1] + r[3] / 2).catch(() => undefined);
+            if (!fill) { if (yes) approvals++; else denials++; }
+          }
         }
         if (Date.now() > deadline) { await ext({ op: "stop" }); s = { result: { ok: false, summary: "bench timeout", timings: {} } }; break; }
         await sleep(25);

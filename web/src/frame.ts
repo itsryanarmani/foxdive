@@ -3,7 +3,7 @@
 // cursor buddy, perception, shield, actions) and the real agent loop. It is
 // mountFoxdive() from src/mount.ts, opened up so the demo can time every
 // driver call for the speed HUD and show the site's made-up host name.
-import { Agent, documentDriver, PageRuntime, type AgentEvent, type Driver, type Memories, type MouseSpeed, type Provider, type RunResult, type Trail } from "../../src/index.js";
+import { Agent, documentDriver, PageRuntime, type AgentEvent, type Approval, type Driver, type Memories, type MouseSpeed, type Provider, type RunResult, type Trail } from "../../src/index.js";
 
 export interface Site {
   id: string;
@@ -48,6 +48,10 @@ export interface FrameHooks {
   onStats: (s: RunStats, tab: FrameTab) => void;
   onSubmit: (goal: string, tab: FrameTab) => void;
   onMic: (down: boolean, tab: FrameTab) => void;
+  /** The approval window, drawn outside the site's iframe (as the extension's own window). */
+  approve: (a: Approval, tab: FrameTab) => Promise<boolean>;
+  /** The site's "Show the Foxdive window" button. */
+  showApproval: () => void;
 }
 
 const now = () => performance.now();
@@ -165,7 +169,15 @@ export class FrameTab {
       },
       navigate: async () => ({ ok: false, note: "The demo sites are single pages; there is nothing else to open here." }),
       tab: async () => ({ ok: false, note: "Tabs are not driven in the web demo; the extension opens and closes real tabs." }),
-      approve: (a) => human(base.approve(a)),
+      // The site only shows "waiting"; the yes or no is given in the approval window.
+      approve: (a) => human((async () => {
+        this.runtime.overlay.waitCard(a.risk.scope, a.text, () => this.h.showApproval());
+        try {
+          return await this.h.approve(a, this);
+        } finally {
+          this.runtime.overlay.closeWaitCard();
+        }
+      })()),
       ask: (q) => human(base.ask(q)),
     };
   }

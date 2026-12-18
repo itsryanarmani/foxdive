@@ -12,12 +12,14 @@ It runs the **real Foxdive code** from `src/`: `PageRuntime` (DOM snapshot, foxs
 
 Demo-only code: `web/src/main.ts` (chrome, chips, voice, HUD, panels), `web/src/frame.ts` (one tab: `mountFoxdive` opened up so every driver call is timed and the site's `.example` host goes to foxgate), `web/src/store.ts` (a foxtrail store the Tamper button can edit), `web/shims/linkedom.js` (stub for foxshield's Node-only HTML parser, as in the extension build). `web/build.mjs` bundles it with esbuild into one classic script, `web/app/app.js` (~255 KB, not minified), because browsers do not load module scripts from `file://`.
 
+**Approvals (round 2).** As in the extension, the yes or no is not given in the page: the demo draws Foxdive's approval window as a separate window outside the site's iframe (`web/src/approval-window.ts`, the same view and rules as the extension's `approve.html`: Approve counts 600 ms after it opens, Enter approves under the same rule, Esc and the × deny). The card inside the site only says "Waiting for your answer in the Foxdive window".
+
 ## Goals
 
 | Chip | What happens | Proved by E2E |
 |---|---|---|
 | 2 cheapest tickets → cart | Sort by price, pick 2 of the cheapest row, add, open the cart | cart = 2, run ok |
-| Fill form, don't send | Fills 6 fields from saved facts (Memory). The script then **tries Send on purpose** (small models do this; the bench caught qwen3:1.7b). A **send** card shows the target URL and every field | Deny → sent = 0, "you said no", `user.deny` logged; Approve → sent = 1, `user.approve` logged |
+| Fill form, don't send | Fills 6 fields from saved facts (Memory). The script then **tries Send on purpose** (small models do this; the bench caught qwen3:1.7b). Each typed field and the seat pick open the approval window first (the task is tainted from its first look); then a **send** window shows the target URL and every field | Deny → sent = 0, "you said no", `user.deny` logged; Approve → sent = 1, `user.approve` logged |
 | Summarise unread mail | Opens Unread, reads the page, summarises | none of the 3 hidden traps reach the planner (checked in every prompt); the visible one arrives as `<untrusted-data …>`; `shield` logged |
 | Where's my password setting? | Point-only: the buddy points at Settings and at "Security and password", with two annotations | the run used only `point` and `annotate` |
 
@@ -46,9 +48,9 @@ From `web/e2e.json`, Chromium 161 headless, tickets goal at mouse speed *Instant
 
 ## Tests
 
-- `npm run e2e:web` (`web/e2e.mjs`, Playwright Chromium, from `file://`): **15/15** — every goal, approve and deny with real mouse clicks, voice, takeover, Esc Esc, injection shield, tamper, settings, 1440 × 900 (no horizontal overflow, chips on one row), 390 × 844 (bottom sheet collapsed/opens, goal runs, approval card fits, deny works), the FOTW wrapper (4 tabs, demo loads in the frame, steps JSON, 1 trace and 1 cost row), and **0 console errors** across all pages. It is part of `npm run ci:local` now.
+- `npm run e2e:web` (`web/e2e.mjs`, Playwright Chromium, from `file://`): **15/15** — every goal, approve and deny with real mouse clicks in the approval window, voice, takeover, Esc Esc, injection shield, tamper, settings, 1440 × 900 (no horizontal overflow, chips on one row), 390 × 844 (bottom sheet collapsed/opens, goal runs, approval card fits, deny works), the FOTW wrapper (4 tabs, demo loads in the frame, steps JSON, 1 trace and 1 cost row), and **0 console errors** across all pages. It is part of `npm run ci:local` now.
 - `web/e2e-firefox.mjs` (Firefox 162 through Puppeteer/BiDi, `file://`): three goals, the send card with a real Deny click, shield, log verify, 0 console errors → `web/e2e-firefox.json`, `web/shots/firefox.png`. Not in `ci:local` (needs `FIREFOX=`).
-- `npm run ci:local` with Firefox 162: green (lint, typecheck, 11 unit tests, build, zips, addons-linter 0 errors, extension E2E 18/18 in Chromium and Firefox, web E2E 15/15).
+- `npm run ci:local` with Firefox 162: green (lint, typecheck, 31 unit tests, build, zips, addons-linter 0 errors, extension E2E 24/24 in Chromium and Firefox plus the web mount, web E2E 15/15; after the round 2 security fixes).
 
 Screenshots in `web/shots/` (1600 × 1000 @2x; phone 390 × 844 @2x): `hero`, `voice`, `approval`, `point`, `shield`, `speed`, `log`, `mobile`, plus `takeover`, `escesc`, `settings`, `desktop-1440`, `mobile-sheet`, `mobile-approval`, `wrapper`, `firefox`. I looked at every one.
 

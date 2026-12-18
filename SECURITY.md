@@ -19,9 +19,9 @@ Only the latest 0.1.x release gets security fixes.
 
 ## What we most want to hear about
 
-- A page that gets Foxdive to send, pay, delete, navigate or type **without an approval card**, or with
-  a card that does not show what actually runs (the rules are in the README, "Safety model").
-- A page that gets you to approve without seeing the real card (clickjacking).
+- A page that gets Foxdive to send, pay, delete, navigate or type **without an approval window**, or with
+  a window that does not show what actually runs (the rules are in the README, "Safety model").
+- A page that answers the approval window, or gets you to approve without seeing it (clickjacking).
 - Page data leaving the browser by a path the taint rules miss.
 - A web page reading your API keys, the activity log or the memory, or driving the background.
 

@@ -7,6 +7,7 @@ import { createProvider, PRESETS } from "../src/providers.js";
 import { parseScript, scriptedProvider } from "../src/scripted.js";
 import { Speculator } from "../src/speculate.js";
 import { hasWebsiteContent, sendsOffDevice } from "./consent.js";
+import { createApprovals } from "./approvals.js";
 import { allowMessage, fromExtension } from "./policy.js";
 import { openTrail, type Trail } from "../src/trail.js";
 import type { Action, ActionResult, AgentEvent, ChatMessage, Provider } from "../src/types.js";
@@ -26,6 +27,32 @@ let voiceTab: number | null = null;
 const NOT_THERE = /Receiving end does not exist|Could not establish connection/i;
 const UNLOADED = /message channel closed|message port closed|context invalidated|Conduits|destroyed before|disconnected/i;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// --- Approvals ---------------------------------------------------------------
+// The yes or no comes from a small window Foxdive owns (approve.html), never
+// from the page: a page can draw over its own content, not over another window.
+
+const approvals = createApprovals({
+  page: api.runtime.getURL("approve.html"),
+  async open(url) {
+    if (api.windows) {
+      const w = await api.windows.create({ url, type: "popup", width: 480, height: 620, focused: true });
+      return { windowId: w.id, tabId: w.tabs?.[0]?.id };
+    }
+    // Firefox for Android has no windows: a tab of its own.
+    const t = await api.tabs.create({ url, active: true });
+    return { tabId: t.id };
+  },
+  async close(h) {
+    if (h.windowId !== undefined && api.windows) await api.windows.remove(h.windowId);
+    else if (h.tabId !== undefined) await api.tabs.remove(h.tabId);
+  },
+  async focus(h) {
+    if (h.windowId !== undefined && api.windows) await api.windows.update(h.windowId, { focused: true, drawAttention: true });
+    else if (h.tabId !== undefined) await api.tabs.update(h.tabId, { active: true });
+  },
+});
+api.windows?.onRemoved.addListener((windowId: number) => approvals.closed({ windowId }));
 
 // --- Content script plumbing -------------------------------------------------
 
@@ -179,8 +206,24 @@ function extensionDriver(startTab: number, s: Settings, goal: string): Driver & 
     annotate: (a) => page({ op: "annotate", action: a }),
     caption: (text, kind) => void page({ op: "caption", text, kind }).catch(() => undefined),
     say: (text) => void page({ op: "say", text }).catch(() => undefined),
-    setState: (state, note) => void page({ op: "state", state, note }).catch(() => undefined),
-    approve: (a) => page<boolean>({ op: "approve", scope: a.risk.scope, text: a.text }).then((v) => v === true, () => false),
+    setState: (state, note) => {
+      // The task ended: an approval window still open must not count any more.
+      if (state === "done" || state === "stopped" || state === "error") approvals.cancelAll();
+      void page({ op: "state", state, note }).catch(() => undefined);
+    },
+    async approve(a) {
+      // The page only shows "waiting"; the answer comes from the approval window.
+      const at = await api.tabs.get(tabId).catch(() => null);
+      const pageUrl = at?.url ?? "";
+      let host = "";
+      try { host = new URL(pageUrl).host; } catch { /* not a URL */ }
+      void page({ op: "approve-wait", scope: a.risk.scope, text: a.text }).catch(() => undefined);
+      try {
+        return await approvals.request(a, { host, pageUrl });
+      } finally {
+        void page({ op: "approve-wait-done" }).catch(() => undefined);
+      }
+    },
     ask: (q) => page<string | null>({ op: "ask", question: q }),
   };
 }
@@ -319,7 +362,8 @@ async function handle(m: Msg, sender: Sender): Promise<unknown> {
     }
     case "voice-window": {
       voiceTab = tabId ?? null;
-      await api.windows.create({ url: api.runtime.getURL("voice.html"), type: "popup", width: 420, height: 300 });
+      const url = api.runtime.getURL("voice.html");
+      await (api.windows ? api.windows.create({ url, type: "popup", width: 420, height: 300 }) : api.tabs.create({ url }));
       return true;
     }
     case "voice-final": {
@@ -328,6 +372,9 @@ async function handle(m: Msg, sender: Sender): Promise<unknown> {
       await startTask(voiceTab, String(m.text));
       return true;
     }
+    case "approval-view": return approvals.view(m.id, m.nonce);
+    case "approval-answer": return approvals.answer(m.id, m.nonce, m.digest, m.yes);
+    case "approval-focus": await approvals.focus(); return true;
     case "stop": task?.agent.stop(String(m.why ?? "Stopped")); speculator?.cancel(); return true;
     case "resume": task?.agent.resume(); return true;
     case "takeover": task?.agent.pause(String(m.why ?? "You took over")); return true;
@@ -384,7 +431,10 @@ async function toggle(tab?: Tab) {
 }
 api.action.onClicked.addListener((tab: Tab) => void toggle(tab));
 api.commands?.onCommand.addListener((cmd: string) => { if (cmd === "toggle-bar") void toggle(); });
-api.tabs.onRemoved.addListener((id: number) => { if (task && task.tabId === id && task.agent.current !== "done") task.agent.stop("The tab closed"); });
+api.tabs.onRemoved.addListener((id: number) => {
+  approvals.closed({ tabId: id });
+  if (task && task.tabId === id && task.agent.current !== "done") task.agent.stop("The tab closed");
+});
 api.storage.onChanged.addListener(async (changes: Record<string, unknown>) => {
   if (!("settings" in changes) || !task) return;
   const s = await loadSettings();

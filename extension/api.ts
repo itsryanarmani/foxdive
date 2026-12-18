@@ -30,7 +30,8 @@ export interface Api {
   storage: { local: { get(k?: string | string[] | null): Promise<Record<string, any>>; set(o: object): Promise<void> }; onChanged: Ev };
   action: { onClicked: Ev };
   commands?: { onCommand: Ev };
-  windows: { create(o: object): Promise<{ id?: number }> };
+  /** Missing on Firefox for Android. */
+  windows?: { create(o: object): Promise<{ id?: number; tabs?: Tab[] }>; update(id: number, o: object): Promise<unknown>; remove(id: number): Promise<void>; onRemoved: Ev };
   offscreen?: { createDocument(o: object): Promise<void>; closeDocument(): Promise<void> };
   permissions?: { request(p: object): Promise<boolean>; contains(p: object): Promise<boolean> };
 }
