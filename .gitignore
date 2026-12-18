@@ -6,3 +6,4 @@ dist/
 artifacts/tmp/
 web/video/tmp/
 web/video/
+.crabbox-ci
