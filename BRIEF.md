@@ -23,7 +23,7 @@ safety parts that Skydive lacks (approval before any send/pay, a spending cap, a
 - HeyClicky / Clicky: https://github.com/farzaa/clicky (MIT). Borrow the UX: a blue **cursor buddy** that lives next to
   the pointer, flies to the element it talks about, points with a label, push-to-talk, speaks the answer. Model output tags
   like `[POINT:x,y:label]` drive the pointer. Port that to a content-script overlay.
-- foxmate 0.1.28 (same owner, MIT): `ref/foxmate/`. Reuse its fox primitives from npm (foxgate approvals + spend cap,
+- foxmate 0.1.28 (same owner, MIT): `ref/foxmate/` (if missing, run `git clone --depth 1 https://github.com/itsryanarmani/foxmate ref/foxmate`; ref/ is gitignored). Reuse its fox primitives from npm (foxgate approvals + spend cap,
   foxshield injection filter, foxtrail HMAC log, foxpaw page functions, foxmemory) and its in-browser model pinning
   (`extension/model-pins.json`, `browser-model.js`, `local-models.js`) and Whisper push-to-talk (`voice.js`). Foxdive is the
   fast, voice-first sibling of foxmate. Same fox mascot family (`ref/foxmate/extension/fox.css`, `fox.js`) is welcome.
