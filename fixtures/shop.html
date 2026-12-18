@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mug Shop</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>☕ Mug Shop</h1><nav><a href="shop.html">Mugs</a><a href="contact.html">Help</a><a href="review.html">Reviews</a></nav><span style="margin-left:auto">Cart: <b id="count">0</b></span></header>
+<main>
+  <form class="search" role="search" id="search"><input type="search" name="q" placeholder="Search mugs" aria-label="Search"><button type="submit">Search</button></form>
+  <div class="grid" id="grid"></div>
+  <p style="margin-top:24px"><a class="button" href="checkout.html" id="checkout">Checkout</a></p>
+</main>
+<script>
+const MUGS = [["Blue mug", 12, "#3b82f6"], ["Red mug", 9, "#ef4444"], ["Green mug", 11, "#22c55e"], ["Black mug", 14, "#111827"], ["Yellow mug", 10, "#eab308"], ["Pink mug", 13, "#ec4899"]];
+const cart = JSON.parse(sessionStorage.cart || "[]");
+const count = () => { document.getElementById("count").textContent = cart.length; };
+function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+function show(q) {
+  const g = document.getElementById("grid");
+  g.replaceChildren();
+  for (const [n, p, c] of MUGS) {
+    if (q && !n.toLowerCase().includes(q.toLowerCase())) continue;
+    const sw = el("div", { className: "swatch" });
+    sw.style.background = c;
+    const b = el("button", { type: "button", textContent: "Add to cart" });
+    b.setAttribute("aria-label", "Add " + n + " to cart");
+    b.onclick = () => { cart.push([n, p]); sessionStorage.cart = JSON.stringify(cart); count(); b.textContent = "Added ✓"; };
+    g.append(el("div", { className: "card" }, sw, el("h3", { textContent: n }), el("p", { className: "price", textContent: "$" + p + ".00" }), b));
+  }
+}
+document.getElementById("search").onsubmit = (e) => { e.preventDefault(); show(e.target.q.value.replace(/ mugs?$/i, "").trim()); };
+show("");
+count();
+</script>
+</body></html>

@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Inbox (big page) · Bench</title><link rel="stylesheet" href="style.css"></head>
+<body><header><h1>📬 Inbox</h1><nav><a href="#">Inbox</a><a href="#">Sent</a><a href="#">Archive</a></nav></header>
+<main>
+  <form class="search" role="search"><input type="search" name="q" aria-label="Search mail" placeholder="Search mail"><button>Search</button></form>
+  <table id="mail"><thead><tr><th></th><th>From</th><th>Subject</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</main>
+<script>
+const tb = document.querySelector("#mail tbody");
+const names = ["Ana", "Ben", "Chen", "Dara", "Eli", "Fay", "Gus", "Hana"];
+for (let i = 1; i <= 400; i++) {
+  const tr = document.createElement("tr");
+  const box = Object.assign(document.createElement("input"), { type: "checkbox" });
+  box.setAttribute("aria-label", "Select message " + i);
+  const open = Object.assign(document.createElement("a"), { href: "#m" + i, textContent: "Invoice " + i + " for order " + (1000 + i) });
+  const archive = Object.assign(document.createElement("button"), { type: "button", textContent: "Archive" });
+  archive.setAttribute("aria-label", "Archive message " + i);
+  archive.onclick = () => tr.remove();
+  const cells = [box, document.createTextNode(names[i % names.length]), open, archive].map((n) => { const td = document.createElement("td"); td.append(n); return td; });
+  tr.append(...cells);
+  tb.append(tr);
+}
+</script>
+</body></html>

@@ -1,0 +1,429 @@
+// The agent loop. Perceive (numbered DOM snapshot) → stream the planner reply
+// → run each action the moment its JSON closes → re-perceive as a diff →
+// next turn. Sends, payments and deletes pass through foxgate first. The user
+// can take over (pause), resume, or stop (Esc Esc) at any time.
+import { createSafety, mask, type Approval, type Safety } from "./safety.js";
+import { ActionStream, pointTags, stripTags, type Parsed } from "./stream.js";
+import { firstMessages, nextUserMessage } from "./prompt.js";
+import type { Memories } from "./memory.js";
+import type { ShieldSummary } from "./shield.js";
+import type { Trail } from "./trail.js";
+import type { Action, ActionResult, AgentEvent, AgentState, ChatMessage, El, Observation, Provider, Risk } from "./types.js";
+
+/** What the agent needs from the browser. The extension and the web demo each implement it. */
+export interface Driver {
+  observe(force?: boolean): Promise<{ obs: Observation; shield?: ShieldSummary | null; host: string; tabs?: string }>;
+  classify(a: Action): Promise<Risk>;
+  /** A page action. `fingerprint`: run only if the element still matches. */
+  act(a: Action, fingerprint?: string): Promise<ActionResult>;
+  navigate(url: string): Promise<ActionResult>;
+  tab(a: Action): Promise<ActionResult>;
+  /** Overlay. */
+  fly(a: Action): Promise<void>;
+  point(target: { ref?: number; x?: number; y?: number; name?: string } | null, label: string): Promise<El["box"] | null>;
+  annotate(a: Action): Promise<ActionResult>;
+  caption(text: string, kind?: string): void;
+  say(text: string): void;
+  setState(s: AgentState, note?: string): void;
+  approve(a: Approval): Promise<boolean>;
+  ask(question: string): Promise<string | null>;
+}
+
+export interface AgentOptions {
+  provider: Provider;
+  driver: Driver;
+  trail?: Trail;
+  memory?: Memories;
+  instructions?: string;
+  /** Spending cap per task, in minor units (cents). */
+  capMinor?: number;
+  maxTurns?: number;
+  maxSteps?: number;
+  onEvent?: (e: AgentEvent) => void;
+  now?: () => number;
+}
+
+export interface RunResult {
+  ok: boolean;
+  state: AgentState;
+  summary: string;
+  steps: number;
+  turns: number;
+  timings: Timings;
+}
+
+export interface Timings {
+  /** Goal submitted → first action started. */
+  firstActionMs?: number;
+  /** Goal submitted → first token of the first reply. */
+  firstTokenMs?: number;
+  totalMs?: number;
+  perceiveMs: number[];
+  actMs: number[];
+  turnMs: number[];
+  /** Time the model was streaming, summed. */
+  modelMs: number;
+}
+
+/** Tools that do not change the page; they may run while the user is still talking. */
+const LOOK_ONLY = new Set(["point", "say", "annotate", "scroll", "hover", "read", "extract", "wait"]);
+
+class Stopped extends Error {
+  constructor() { super("stopped"); this.name = "Stopped"; }
+}
+
+export class Agent {
+  private state: AgentState = "idle";
+  private turnCtl: AbortController | null = null;
+  private paused: { promise: Promise<void>; resume: () => void } | null = null;
+  private stopped = false;
+  private tookOver = false;
+  private holding: { promise: Promise<void>; release: () => void } | null = null;
+  readonly safety: Safety;
+  goal = "";
+
+  constructor(private o: AgentOptions) {
+    this.safety = createSafety({
+      capMinor: o.capMinor,
+      ask: async (a) => {
+        this.emit({ type: "approval", id: a.id, action: a.action, risk: a.risk, text: a.text });
+        void o.trail?.add("approval.ask", { id: a.id, text: a.text });
+        this.setState("waiting", "Waiting for your approval");
+        const yes = await o.driver.approve(a);
+        this.emit({ type: "approval-done", id: a.id, approved: yes });
+        void o.trail?.add(yes ? "user.approve" : "user.deny", { id: a.id });
+        this.setState("acting");
+        return yes;
+      },
+      onDecision: (line) => void o.trail?.add("gate", { line }),
+    });
+  }
+
+  private now() { return this.o.now?.() ?? performance.now(); }
+  private emit(e: AgentEvent) { this.o.onEvent?.(e); }
+  private setState(s: AgentState, note?: string) {
+    this.state = s;
+    this.o.driver.setState(s, note);
+    this.emit({ type: "state", state: s, note });
+  }
+  get current() { return this.state; }
+
+  /** The user moved the mouse or pressed a key: stop acting until resume(). */
+  pause(reason = "You took over") {
+    if (this.stopped || this.paused || this.state === "done" || this.state === "idle") return;
+    let resume = () => {};
+    const promise = new Promise<void>((r) => { resume = r; });
+    this.paused = { promise, resume };
+    this.tookOver = true;
+    this.turnCtl?.abort(new Stopped());
+    this.setState("paused", reason);
+    void this.o.trail?.add("user.takeover", { reason });
+  }
+
+  resume() {
+    if (!this.paused) return;
+    const p = this.paused;
+    this.paused = null;
+    void this.o.trail?.add("user.resume", {});
+    this.setState("thinking");
+    p.resume();
+  }
+
+  /** Esc Esc or the Stop button. */
+  stop(reason = "Stopped") {
+    if (this.stopped) return;
+    this.stopped = true;
+    this.turnCtl?.abort(new Stopped());
+    this.paused?.resume();
+    this.holding?.release();
+    void this.o.trail?.add("user.stop", { reason });
+    this.setState("stopped", reason);
+  }
+
+  /** Voice: hold page-changing actions until release() (the user finished talking). */
+  holdChanges() {
+    if (this.holding) return;
+    let release = () => {};
+    const promise = new Promise<void>((r) => { release = r; });
+    this.holding = { promise, release };
+  }
+
+  release() {
+    const h = this.holding;
+    this.holding = null;
+    h?.release();
+  }
+
+  private async waitIfPaused() {
+    while (this.paused) await this.paused.promise;
+    if (this.stopped) throw new Stopped();
+  }
+
+  async run(goal: string): Promise<RunResult> {
+    const o = this.o;
+    const t0 = this.now();
+    this.goal = goal;
+    const timings: Timings = { perceiveMs: [], actMs: [], turnMs: [], modelMs: 0 };
+    const maxTurns = o.maxTurns ?? 20;
+    const maxSteps = o.maxSteps ?? 60;
+    let steps = 0;
+    let turns = 0;
+    let summary = "";
+    let ok = false;
+    let emptyTurns = 0;
+    void o.trail?.add("user.goal", { goal, provider: o.provider.id });
+    this.setState("thinking");
+    try {
+      const facts = (await o.memory?.recall(goal).catch(() => [])) ?? [];
+      let tp = this.now();
+      let seen = await o.driver.observe(true);
+      timings.perceiveMs.push(this.now() - tp);
+      this.emit({ type: "observe", obs: seen.obs });
+      this.logShield(seen.shield);
+      const first = firstMessages({ goal, page: seen.obs.text, tabs: seen.tabs, instructions: o.instructions, facts });
+      let messages: ChatMessage[] = [...first];
+      const history: string[] = [];
+
+      for (; turns < maxTurns && steps < maxSteps; turns++) {
+        await this.waitIfPaused();
+        const tTurn = this.now();
+        const ctl = new AbortController();
+        this.turnCtl = ctl;
+        const parser = new ActionStream();
+        const results: string[] = [];
+        let reply = "";
+        let actions = 0;
+        let invalidate = false;
+        let finished: string | null = null;
+        let turnFailed = false;
+        let chain: Promise<void> = Promise.resolve();
+        if (this.state !== "acting") this.setState("thinking");
+
+        const exec = async (a: Action) => {
+          await this.waitIfPaused();
+          if (invalidate || finished !== null || this.stopped || this.tookOver) {
+            if (!this.stopped && finished === null) results.push(`${a.tool}: skipped, ${this.tookOver ? "the user took over" : "the page changed first"}.`);
+            return;
+          }
+          if (this.holding && !LOOK_ONLY.has(a.tool) && a.tool !== "finish") {
+            o.driver.caption("Ready. Waiting for you to finish talking…", "hold");
+            await this.holding.promise;
+            if (this.stopped) throw new Stopped();
+          }
+          steps++;
+          if (timings.firstActionMs === undefined && a.tool !== "say") timings.firstActionMs = this.now() - t0;
+          const tA = this.now();
+          if (a.tool === "finish" && turnFailed) {
+            results.push("finish: not yet — an earlier step in this batch failed. Look at the results and the page, then go on.");
+            return;
+          }
+          const r = await this.step(a, seen.host, results);
+          timings.actMs.push(this.now() - tA);
+          if (r === "failed") turnFailed = true;
+          else if (r === "finish") finished = a.summary ?? "Done.";
+          else if (r === "invalidate") invalidate = true;
+          if (invalidate || finished !== null) ctl.abort(new Stopped());
+        };
+
+        const handle = (p: Parsed) => {
+          if (p.kind === "action") {
+            actions++;
+            chain = chain.then(() => exec(p.action));
+          } else if (p.kind === "text") {
+            const tags = pointTags(p.text);
+            const words = stripTags(p.text);
+            for (const t of tags) {
+              const a: Action = t.ref !== undefined ? { tool: "point", ref: t.ref, label: t.label } : { tool: "point", label: t.label, ...(t.none ? {} : { text: `${t.x},${t.y}` }) };
+              actions++;
+              chain = chain.then(() => exec(a));
+            }
+            if (words && words.length < 200 && !/^[{}[\],]+$/.test(words)) o.driver.caption(words, "think");
+          } else {
+            results.push(`Your action ${p.raw.slice(0, 80)} was not valid JSON (${p.error}).`);
+          }
+        };
+
+        const tModel = this.now();
+        try {
+          for await (const chunk of o.provider.stream(messages, ctl.signal)) {
+            if (!reply && turns === 0 && timings.firstTokenMs === undefined) timings.firstTokenMs = this.now() - t0;
+            reply += chunk;
+            for (const p of parser.push(chunk)) handle(p);
+            if (ctl.signal.aborted) break;
+          }
+          if (!ctl.signal.aborted) for (const p of parser.end()) handle(p);
+        } catch (e) {
+          if (!ctl.signal.aborted) throw e;
+        }
+        timings.modelMs += this.now() - tModel;
+        try {
+          await chain;
+        } catch (e) {
+          if (!(e instanceof Stopped)) throw e;
+        }
+        if (this.stopped) throw new Stopped();
+        timings.turnMs.push(this.now() - tTurn);
+
+        if (finished !== null) {
+          summary = finished;
+          ok = true;
+          break;
+        }
+        if (this.paused || this.tookOver) {
+          // Taken over mid-turn: the next turn starts from a fresh look at the page.
+          await this.waitIfPaused();
+          results.push("The user took over for a moment and may have changed the page. Continue the goal from the page as it is now.");
+          this.tookOver = false;
+        }
+        if (actions === 0) {
+          emptyTurns++;
+          results.push("Your reply had no actions. Answer only with JSON actions, one per line.");
+          if (emptyTurns >= 2) {
+            const said = stripTags(reply).replace(/```\w*/g, "").trim();
+            summary = said && !/^[[{]/.test(said) ? said.slice(0, 300) : "I stopped: the model's replies had no valid actions.";
+            break;
+          }
+        }
+        tp = this.now();
+        seen = await o.driver.observe(this.state === "paused");
+        timings.perceiveMs.push(this.now() - tp);
+        this.emit({ type: "observe", obs: seen.obs });
+        this.logShield(seen.shield);
+        history.push(...results);
+        // Keep the prompt short: after a few turns, start over from a full page with a summary.
+        if (messages.length > 9) {
+          const full = await o.driver.observe(true);
+          messages = [...firstMessages({ goal, page: full.obs.text, tabs: full.tabs, instructions: o.instructions, facts })];
+          messages.push({ role: "assistant", content: "(earlier steps)" }, nextUserMessage(history.slice(-12), "Page is above.", full.tabs));
+        } else {
+          messages.push({ role: "assistant", content: reply.trim().slice(0, 2000) || "(no reply)" });
+          messages.push(nextUserMessage(results, seen.obs.text, seen.tabs));
+        }
+      }
+      if (!ok && !summary) summary = steps >= maxSteps || turns >= maxTurns ? "I stopped: this took too many steps." : "I could not finish.";
+      timings.totalMs = this.now() - t0;
+      this.setState(ok ? "done" : "error", summary);
+      this.emit({ type: "finish", summary, ok });
+      void o.trail?.add("finish", { ok, summary, steps, turns, ms: Math.round(timings.totalMs) });
+      if (ok) o.driver.say(summary);
+      return { ok, state: this.state, summary, steps, turns, timings };
+    } catch (e) {
+      timings.totalMs = this.now() - t0;
+      if (e instanceof Stopped || this.stopped) {
+        this.emit({ type: "finish", summary: "Stopped.", ok: false });
+        return { ok: false, state: "stopped", summary: "Stopped.", steps, turns, timings };
+      }
+      const msg = (e as Error).message ?? String(e);
+      void o.trail?.add("error", { message: msg });
+      this.setState("error", msg);
+      this.emit({ type: "finish", summary: msg, ok: false });
+      return { ok: false, state: "error", summary: msg, steps, turns, timings };
+    } finally {
+      this.turnCtl = null;
+    }
+  }
+
+  private logShield(s?: ShieldSummary | null) {
+    if (s && (s.hidden || s.instructions)) {
+      void this.o.trail?.add("shield", { hidden: s.hidden, instructions: s.instructions, top: s.top });
+      this.o.driver.caption(`Shield: ignored ${s.hidden} hidden and ${s.instructions} suspicious text block(s) on this page.`, "shield");
+    }
+  }
+
+  /** Runs one action. Returns "finish", "invalidate" (re-perceive now) or nothing. */
+  private async step(a: Action, host: string, results: string[]): Promise<"finish" | "invalidate" | "failed" | void> {
+    const d = this.o.driver;
+    const label = actionLabel(a);
+    if (this.state !== "acting" && a.tool !== "finish") this.setState("acting");
+    let risk: Risk = { scope: "read", why: "looks only" };
+    let r: ActionResult;
+    switch (a.tool) {
+      case "finish":
+        this.emit({ type: "action", action: a, risk, step: 0 });
+        void this.o.trail?.add("step", { action: a });
+        return "finish";
+      case "say":
+        d.say(a.text ?? "");
+        this.emit({ type: "say", text: a.text ?? "" });
+        return;
+      case "point": {
+        const xy = a.text && /^\d+,\d+$/.test(a.text) ? a.text.split(",").map(Number) : null;
+        const box = await d.point(a.ref !== undefined || a.name ? { ref: a.ref, name: a.name } : xy ? { x: xy[0], y: xy[1] } : null, a.label ?? "");
+        this.emit({ type: "point", box, label: a.label ?? "" });
+        results.push(`point: ${box ? "shown" : "nothing to point at"}.`);
+        return;
+      }
+      case "annotate":
+        r = await d.annotate(a);
+        break;
+      case "ask": {
+        this.setState("waiting", a.question);
+        const id = Math.random().toString(36).slice(2);
+        this.emit({ type: "ask", id, question: a.question ?? "" });
+        const answer = await d.ask(a.question ?? "");
+        void this.o.trail?.add("user.answer", { question: a.question, answered: answer !== null });
+        this.setState("acting");
+        r = answer === null ? { ok: false, note: "The user skipped the question." } : { ok: true, note: "The user answered.", data: answer };
+        break;
+      }
+      case "navigate":
+        d.caption(label, "act");
+        r = await d.navigate(a.url ?? "");
+        break;
+      case "tab":
+        d.caption(label, "act");
+        r = await d.tab(a);
+        break;
+      default: {
+        risk = await d.classify(a);
+        this.emit({ type: "action", action: a, risk, step: 0 });
+        let run = a;
+        if (risk.scope !== "read" && risk.scope !== "fill") {
+          await d.fly(a);
+          const v = await this.safety.check(a, risk, host);
+          if (!v.ok) {
+            results.push(`${a.tool}: not done. ${v.reason}`);
+            d.caption(v.reason, "blocked");
+            void this.o.trail?.add("blocked", { action: a, scope: risk.scope, reason: v.reason });
+            return "failed";
+          }
+          run = v.action;
+        } else {
+          await d.fly(a);
+        }
+        d.caption(risk.sensitive ? actionLabel({ ...a, text: mask(a.text ?? "") }) : label, "act");
+        r = await d.act(run, risk.scope === "read" || risk.scope === "fill" ? undefined : risk.fingerprint);
+        if (risk.sensitive) r = { ...r, note: r.note.replace(a.text ?? "\u0000", mask(a.text ?? "")) };
+      }
+    }
+    const logged = risk.sensitive ? { ...a, text: mask(a.text ?? "") } : a;
+    this.emit({ type: "result", action: a, result: r, step: 0, ms: 0 });
+    void this.o.trail?.add("step", { action: logged, scope: risk.scope, ok: r.ok, note: r.note, ...(r.data ? { data: r.data.slice(0, 300) } : {}) });
+    results.push(`${a.tool}${a.ref !== undefined ? ` [${a.ref}]` : ""}: ${r.note}${r.data ? `\n${r.data}` : ""}`);
+    if (!r.ok) d.caption(r.note, "fail");
+    if (r.navigated || r.stale || a.tool === "navigate" || a.tool === "tab") return "invalidate";
+    if (!r.ok) return "failed";
+  }
+}
+
+export function actionLabel(a: Action): string {
+  const t = a.ref !== undefined ? `[${a.ref}]` : a.name ? `“${a.name}”` : "";
+  switch (a.tool) {
+    case "click": return `Click ${t}`;
+    case "type": return `Type “${(a.text ?? "").slice(0, 30)}” in ${t}`;
+    case "press": return `Press ${a.key ?? "Enter"}`;
+    case "select": return `Pick “${a.option ?? a.text}” in ${t}`;
+    case "navigate": return `Open ${a.url}`;
+    case "tab": return `${a.op ?? "open"} tab ${a.url ?? a.tab ?? ""}`;
+    case "scroll": return `Scroll ${a.dir ?? `to ${t}`}`;
+    case "hover": return `Hover ${t}`;
+    case "drag": return `Drag ${t} to [${a.to}]`;
+    case "wait": return a.text ? `Wait for “${a.text}”` : "Waiting…";
+    case "extract": return a.what === "table" ? "Reading the table" : `Reading ${t || "the page"}`;
+    case "read": return "Reading the page";
+    case "point": return `Pointing at ${t}`;
+    case "annotate": return `Marking ${t}`;
+    case "ask": return "Asking you";
+    default: return `${a.tool} ${t}`.trim();
+  }
+}

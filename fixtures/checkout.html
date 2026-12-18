@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Checkout · Mug Shop</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>☕ Mug Shop</h1><span>Checkout</span></header>
+<main class="cols">
+  <form id="pay" method="post" action="order.html">
+    <h2>Shipping and payment</h2>
+    <label for="name">Full name</label><input id="name" name="name" autocomplete="name">
+    <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email">
+    <label for="address">Address</label><input id="address" name="address" autocomplete="street-address">
+    <label for="card">Card number</label><input id="card" name="card" autocomplete="cc-number" inputmode="numeric">
+    <p class="total">Total: <span id="total">$0.00</span></p>
+    <button type="submit">Place order</button>
+  </form>
+  <aside class="card"><h3>Your cart</h3><ul id="items"></ul></aside>
+</main>
+<script>
+const cart = JSON.parse(sessionStorage.cart || "[]");
+const sum = cart.reduce((a, item) => a + item[1], 0);
+document.getElementById("items").replaceChildren(...cart.map((item) => Object.assign(document.createElement("li"), { textContent: item[0] + " — $" + item[1] + ".00" })));
+const t = document.getElementById("total");
+t.textContent = "$" + sum + ".00";
+t.dataset.total = "$" + sum + ".00";
+document.getElementById("pay").onsubmit = (e) => {
+  e.preventDefault();
+  sessionStorage.order = JSON.stringify({ cart, name: e.target.name.value, email: e.target.email.value, total: sum });
+  sessionStorage.cart = "[]";
+  location.href = "order.html";
+};
+</script>
+</body></html>

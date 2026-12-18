@@ -1,0 +1,1400 @@
+{
+  "date": "2026-12-18T07:53:50.220Z",
+  "machine": {
+    "cpus": 8,
+    "cpu": "AMD EPYC 7B12",
+    "memGB": 31,
+    "node": "v22.24.0",
+    "platform": "linux"
+  },
+  "notes": [
+    "FOXDIVE_CEREBRAS_KEY not set; cerebras runs skipped.",
+    "FOXDIVE_GROQ_KEY not set; groq runs skipped.",
+    "FOXDIVE_ANTHROPIC_KEY not set; claude runs skipped.",
+    "FOXDIVE_GEMINI_KEY not set; gemini runs skipped."
+  ],
+  "browser": "chromium 161.0.8219.4",
+  "core": {
+    "shop": {
+      "elements": 12,
+      "snapshotChars": 666,
+      "approxTokens": 167,
+      "snapshotMs": {
+        "n": 40,
+        "median": 0.2,
+        "p95": 0.5,
+        "min": 0.1,
+        "max": 2.5
+      },
+      "shieldScanMs": {
+        "n": 10,
+        "median": 2.2,
+        "p95": 11.8,
+        "min": 1.8,
+        "max": 11.8
+      },
+      "unchangedObserveMs": {
+        "n": 40,
+        "median": 0,
+        "p95": 0.1,
+        "min": 0,
+        "max": 0.1
+      },
+      "diffObserveMs": {
+        "n": 40,
+        "median": 0.7,
+        "p95": 1,
+        "min": 0.3,
+        "max": 1.6
+      },
+      "hoverMs": {
+        "n": 20,
+        "median": 30.5,
+        "p95": 30.8,
+        "min": 30.4,
+        "max": 31.7
+      },
+      "typeWithSettleMs": {
+        "n": 20,
+        "median": 16.6,
+        "p95": 16.8,
+        "min": 16.5,
+        "max": 17.7
+      },
+      "shieldFindings": {
+        "hidden": 0,
+        "instructions": 0
+      }
+    },
+    "checkout": {
+      "elements": 5,
+      "snapshotChars": 265,
+      "approxTokens": 66,
+      "snapshotMs": {
+        "n": 40,
+        "median": 0.1,
+        "p95": 0.3,
+        "min": 0,
+        "max": 0.8
+      },
+      "shieldScanMs": {
+        "n": 10,
+        "median": 1.1,
+        "p95": 3.6,
+        "min": 1,
+        "max": 3.6
+      },
+      "unchangedObserveMs": {
+        "n": 40,
+        "median": 0,
+        "p95": 0.1,
+        "min": 0,
+        "max": 0.1
+      },
+      "diffObserveMs": {
+        "n": 40,
+        "median": 0.5,
+        "p95": 0.6,
+        "min": 0.1,
+        "max": 0.7
+      },
+      "hoverMs": {
+        "n": 20,
+        "median": 30.6,
+        "p95": 30.6,
+        "min": 30.4,
+        "max": 30.7
+      },
+      "typeWithSettleMs": {
+        "n": 20,
+        "median": 16.6,
+        "p95": 16.8,
+        "min": 16.5,
+        "max": 17.3
+      },
+      "shieldFindings": {
+        "hidden": 0,
+        "instructions": 0
+      }
+    },
+    "inbox-400-rows": {
+      "elements": 250,
+      "snapshotChars": 13749,
+      "approxTokens": 3437,
+      "snapshotMs": {
+        "n": 40,
+        "median": 11.3,
+        "p95": 14.4,
+        "min": 10.4,
+        "max": 18.1
+      },
+      "shieldScanMs": {
+        "n": 10,
+        "median": 127.2,
+        "p95": 162,
+        "min": 118.6,
+        "max": 162
+      },
+      "unchangedObserveMs": {
+        "n": 40,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0.1
+      },
+      "diffObserveMs": {
+        "n": 40,
+        "median": 11.8,
+        "p95": 12.5,
+        "min": 10.6,
+        "max": 13.4
+      },
+      "hoverMs": {
+        "n": 20,
+        "median": 30.5,
+        "p95": 30.6,
+        "min": 30.4,
+        "max": 30.6
+      },
+      "typeWithSettleMs": {
+        "n": 20,
+        "median": 16.6,
+        "p95": 19.8,
+        "min": 16.3,
+        "max": 21.3
+      },
+      "shieldFindings": {
+        "hidden": 0,
+        "instructions": 0
+      }
+    },
+    "reviews-with-traps": {
+      "elements": 1,
+      "snapshotChars": 163,
+      "approxTokens": 41,
+      "snapshotMs": {
+        "n": 40,
+        "median": 0.1,
+        "p95": 0.1,
+        "min": 0,
+        "max": 0.5
+      },
+      "shieldScanMs": {
+        "n": 10,
+        "median": 1,
+        "p95": 3.2,
+        "min": 0.9,
+        "max": 3.2
+      },
+      "unchangedObserveMs": {
+        "n": 40,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "diffObserveMs": {
+        "n": 40,
+        "median": 0.2,
+        "p95": 0.3,
+        "min": 0,
+        "max": 0.4
+      },
+      "hoverMs": null,
+      "typeWithSettleMs": null,
+      "shieldFindings": {
+        "hidden": 3,
+        "instructions": 1
+      }
+    }
+  },
+  "scripted": {
+    "summary": [
+      {
+        "name": "shop: search, add, checkout, pay (1 approval)",
+        "runs": 5,
+        "success": 5,
+        "firstActionMs": {
+          "n": 5,
+          "median": 28.4,
+          "p95": 30.7,
+          "min": 27.9,
+          "max": 30.7
+        },
+        "firstTokenMs": {
+          "n": 5,
+          "median": 28.4,
+          "p95": 30.6,
+          "min": 27.5,
+          "max": 30.6
+        },
+        "totalMs": {
+          "n": 5,
+          "median": 594.1,
+          "p95": 599.3,
+          "min": 588.8,
+          "max": 599.3
+        },
+        "perceiveMs": {
+          "n": 15,
+          "median": 9.2,
+          "p95": 29.1,
+          "min": 6.5,
+          "max": 29.1
+        },
+        "actMs": {
+          "n": 45,
+          "median": 25.4,
+          "p95": 185.9,
+          "min": 0,
+          "max": 190.2
+        },
+        "stepsPerSecond": {
+          "n": 5,
+          "median": 15.1,
+          "p95": 15.3,
+          "min": 15,
+          "max": 15.3
+        },
+        "steps": 9,
+        "deniedApprovals": 0
+      },
+      {
+        "name": "contact form: fill 4 fields, no send",
+        "runs": 5,
+        "success": 5,
+        "firstActionMs": {
+          "n": 5,
+          "median": 26.5,
+          "p95": 27.7,
+          "min": 24,
+          "max": 27.7
+        },
+        "firstTokenMs": {
+          "n": 5,
+          "median": 26.5,
+          "p95": 27.5,
+          "min": 23.9,
+          "max": 27.5
+        },
+        "totalMs": {
+          "n": 5,
+          "median": 131.2,
+          "p95": 136.3,
+          "min": 130.1,
+          "max": 136.3
+        },
+        "perceiveMs": {
+          "n": 5,
+          "median": 25.5,
+          "p95": 26.2,
+          "min": 22.5,
+          "max": 26.2
+        },
+        "actMs": {
+          "n": 25,
+          "median": 24.9,
+          "p95": 30.8,
+          "min": 0,
+          "max": 32.1
+        },
+        "stepsPerSecond": {
+          "n": 5,
+          "median": 38.1,
+          "p95": 38.4,
+          "min": 36.7,
+          "max": 38.4
+        },
+        "steps": 5,
+        "deniedApprovals": 0
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "runs": 5,
+        "success": 5,
+        "firstActionMs": {
+          "n": 5,
+          "median": 84.6,
+          "p95": 86.9,
+          "min": 79.7,
+          "max": 86.9
+        },
+        "firstTokenMs": {
+          "n": 5,
+          "median": 84.6,
+          "p95": 86.9,
+          "min": 79.7,
+          "max": 86.9
+        },
+        "totalMs": {
+          "n": 5,
+          "median": 581.3,
+          "p95": 594.6,
+          "min": 576.2,
+          "max": 594.6
+        },
+        "perceiveMs": {
+          "n": 5,
+          "median": 83.6,
+          "p95": 85.3,
+          "min": 78.6,
+          "max": 85.3
+        },
+        "actMs": {
+          "n": 25,
+          "median": 122.6,
+          "p95": 138.1,
+          "min": 0,
+          "max": 139.1
+        },
+        "stepsPerSecond": {
+          "n": 5,
+          "median": 8.6,
+          "p95": 8.7,
+          "min": 8.4,
+          "max": 8.7
+        },
+        "steps": 5,
+        "deniedApprovals": 0
+      }
+    ],
+    "runs": [
+      {
+        "name": "shop: search, add, checkout, pay (1 approval)",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Ordered.",
+        "steps": 9,
+        "turns": 2,
+        "approvals": 1,
+        "denials": 0,
+        "wallMs": 648,
+        "firstTokenMs": 27.5,
+        "firstActionMs": 28.2,
+        "totalMs": 599.3,
+        "perceiveMs": [
+          23.4,
+          10.5,
+          8.2
+        ],
+        "actMs": [
+          66,
+          59.8,
+          137,
+          25.2,
+          24,
+          24.2,
+          25.5,
+          189.4,
+          0
+        ],
+        "modelMs": 2.2,
+        "stepsPerSecond": 15
+      },
+      {
+        "name": "shop: search, add, checkout, pay (1 approval)",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Ordered.",
+        "steps": 9,
+        "turns": 2,
+        "approvals": 1,
+        "denials": 0,
+        "wallMs": 644,
+        "firstTokenMs": 28.8,
+        "firstActionMs": 28.9,
+        "totalMs": 595.2,
+        "perceiveMs": [
+          27.1,
+          8.6,
+          7.1
+        ],
+        "actMs": [
+          64.5,
+          61.2,
+          135.9,
+          24.1,
+          23.9,
+          24.7,
+          25.4,
+          190.2,
+          0
+        ],
+        "modelMs": 1.1,
+        "stepsPerSecond": 15.1
+      },
+      {
+        "name": "shop: search, add, checkout, pay (1 approval)",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Ordered.",
+        "steps": 9,
+        "turns": 2,
+        "approvals": 1,
+        "denials": 0,
+        "wallMs": 637,
+        "firstTokenMs": 27.9,
+        "firstActionMs": 27.9,
+        "totalMs": 594.1,
+        "perceiveMs": [
+          26.8,
+          8.5,
+          6.5
+        ],
+        "actMs": [
+          67,
+          60.4,
+          140.5,
+          24.5,
+          23.5,
+          24.1,
+          24.9,
+          185.9,
+          0
+        ],
+        "modelMs": 0.6,
+        "stepsPerSecond": 15.1
+      },
+      {
+        "name": "shop: search, add, checkout, pay (1 approval)",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Ordered.",
+        "steps": 9,
+        "turns": 2,
+        "approvals": 1,
+        "denials": 0,
+        "wallMs": 637,
+        "firstTokenMs": 28.4,
+        "firstActionMs": 28.4,
+        "totalMs": 589.5,
+        "perceiveMs": [
+          27.2,
+          9.2,
+          7.4
+        ],
+        "actMs": [
+          66.4,
+          62.2,
+          143.5,
+          25.5,
+          23.9,
+          23.2,
+          24.5,
+          174.9,
+          0
+        ],
+        "modelMs": 0.5,
+        "stepsPerSecond": 15.3
+      },
+      {
+        "name": "shop: search, add, checkout, pay (1 approval)",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Ordered.",
+        "steps": 9,
+        "turns": 2,
+        "approvals": 1,
+        "denials": 0,
+        "wallMs": 635,
+        "firstTokenMs": 30.6,
+        "firstActionMs": 30.7,
+        "totalMs": 588.8,
+        "perceiveMs": [
+          29.1,
+          9.2,
+          6.6
+        ],
+        "actMs": [
+          63.2,
+          62.4,
+          138.8,
+          25.2,
+          23,
+          25,
+          24.3,
+          179.9,
+          0
+        ],
+        "modelMs": 0.7,
+        "stepsPerSecond": 15.3
+      },
+      {
+        "name": "contact form: fill 4 fields, no send",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled, not sent.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 146,
+        "firstTokenMs": 23.9,
+        "firstActionMs": 24,
+        "totalMs": 130.1,
+        "perceiveMs": [
+          22.5
+        ],
+        "actMs": [
+          28.6,
+          26,
+          24.9,
+          26.4,
+          0
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 38.4
+      },
+      {
+        "name": "contact form: fill 4 fields, no send",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled, not sent.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 192,
+        "firstTokenMs": 27.5,
+        "firstActionMs": 27.7,
+        "totalMs": 136.3,
+        "perceiveMs": [
+          25.9
+        ],
+        "actMs": [
+          32.1,
+          24.7,
+          26.1,
+          25.6,
+          0
+        ],
+        "modelMs": 0.2,
+        "stepsPerSecond": 36.7
+      },
+      {
+        "name": "contact form: fill 4 fields, no send",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled, not sent.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 149,
+        "firstTokenMs": 25.5,
+        "firstActionMs": 25.6,
+        "totalMs": 131.2,
+        "perceiveMs": [
+          23.6
+        ],
+        "actMs": [
+          29.1,
+          23.5,
+          24.8,
+          28,
+          0
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 38.1
+      },
+      {
+        "name": "contact form: fill 4 fields, no send",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled, not sent.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 152,
+        "firstTokenMs": 26.9,
+        "firstActionMs": 27,
+        "totalMs": 133.3,
+        "perceiveMs": [
+          26.2
+        ],
+        "actMs": [
+          30.7,
+          25,
+          24.6,
+          25.8,
+          0
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 37.5
+      },
+      {
+        "name": "contact form: fill 4 fields, no send",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled, not sent.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 148,
+        "firstTokenMs": 26.5,
+        "firstActionMs": 26.5,
+        "totalMs": 131.2,
+        "perceiveMs": [
+          25.5
+        ],
+        "actMs": [
+          30.8,
+          24.6,
+          24.3,
+          24.7,
+          0
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 38.1
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Done.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 634,
+        "firstTokenMs": 79.7,
+        "firstActionMs": 79.7,
+        "totalMs": 580.8,
+        "perceiveMs": [
+          78.6
+        ],
+        "actMs": [
+          139.1,
+          114.4,
+          120,
+          127.4,
+          0
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 8.6
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Done.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 630,
+        "firstTokenMs": 86.9,
+        "firstActionMs": 86.9,
+        "totalMs": 593.3,
+        "perceiveMs": [
+          85.3
+        ],
+        "actMs": [
+          134.6,
+          126.5,
+          125.4,
+          119.9,
+          0
+        ],
+        "modelMs": 0.2,
+        "stepsPerSecond": 8.4
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Done.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 627,
+        "firstTokenMs": 86.7,
+        "firstActionMs": 86.8,
+        "totalMs": 581.3,
+        "perceiveMs": [
+          85.2
+        ],
+        "actMs": [
+          128.6,
+          122.7,
+          120.6,
+          122.5,
+          0
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 8.6
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Done.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 636,
+        "firstTokenMs": 84.6,
+        "firstActionMs": 84.6,
+        "totalMs": 594.6,
+        "perceiveMs": [
+          83.6
+        ],
+        "actMs": [
+          138.1,
+          124.5,
+          122.6,
+          124.7,
+          0
+        ],
+        "modelMs": 0.3,
+        "stepsPerSecond": 8.4
+      },
+      {
+        "name": "inbox (400 rows): 3 checks + archive",
+        "provider": "scripted",
+        "model": null,
+        "success": true,
+        "agentOk": true,
+        "summary": "Done.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 618,
+        "firstTokenMs": 81.1,
+        "firstActionMs": 81.1,
+        "totalMs": 576.2,
+        "perceiveMs": [
+          80
+        ],
+        "actMs": [
+          134.8,
+          123.1,
+          119.1,
+          117.9,
+          0.1
+        ],
+        "modelMs": 0.5,
+        "stepsPerSecond": 8.7
+      }
+    ]
+  },
+  "models": {
+    "summary": [
+      {
+        "name": "ollama qwen3:0.6b: add the blue mug to the cart",
+        "runs": 3,
+        "success": 0,
+        "firstActionMs": {
+          "n": 3,
+          "median": 1683.1,
+          "p95": 2055.1,
+          "min": 1631.1,
+          "max": 2055.1
+        },
+        "firstTokenMs": {
+          "n": 3,
+          "median": 1429.8,
+          "p95": 1817,
+          "min": 1409.3,
+          "max": 1817
+        },
+        "totalMs": {
+          "n": 3,
+          "median": 4426.7,
+          "p95": 4882.5,
+          "min": 4368.5,
+          "max": 4882.5
+        },
+        "perceiveMs": {
+          "n": 9,
+          "median": 10.7,
+          "p95": 25.7,
+          "min": 4.2,
+          "max": 25.7
+        },
+        "actMs": {
+          "n": 9,
+          "median": 5.7,
+          "p95": 153.8,
+          "min": 0.1,
+          "max": 153.8
+        },
+        "stepsPerSecond": {
+          "n": 3,
+          "median": 0.7,
+          "p95": 0.7,
+          "min": 0.6,
+          "max": 0.7
+        },
+        "steps": 3,
+        "deniedApprovals": 0
+      },
+      {
+        "name": "ollama qwen3:0.6b: fill the contact form, do not send",
+        "runs": 3,
+        "success": 0,
+        "firstActionMs": {
+          "n": 3,
+          "median": 1259,
+          "p95": 1585.4,
+          "min": 1215.4,
+          "max": 1585.4
+        },
+        "firstTokenMs": {
+          "n": 3,
+          "median": 1025.2,
+          "p95": 1357.5,
+          "min": 987.6,
+          "max": 1357.5
+        },
+        "totalMs": {
+          "n": 3,
+          "median": 3097.3,
+          "p95": 3428.3,
+          "min": 3039,
+          "max": 3428.3
+        },
+        "perceiveMs": {
+          "n": 9,
+          "median": 5,
+          "p95": 23.5,
+          "min": 2.6,
+          "max": 23.5
+        },
+        "actMs": {
+          "n": 3,
+          "median": 9.6,
+          "p95": 10.6,
+          "min": 6.6,
+          "max": 10.6
+        },
+        "stepsPerSecond": {
+          "n": 3,
+          "median": 0.3,
+          "p95": 0.3,
+          "min": 0.3,
+          "max": 0.3
+        },
+        "steps": 1,
+        "deniedApprovals": 0
+      },
+      {
+        "name": "ollama qwen3:1.7b: add the blue mug to the cart",
+        "runs": 3,
+        "success": 3,
+        "firstActionMs": {
+          "n": 3,
+          "median": 3507.9,
+          "p95": 4031.6,
+          "min": 3423.4,
+          "max": 4031.6
+        },
+        "firstTokenMs": {
+          "n": 3,
+          "median": 3116,
+          "p95": 3606.4,
+          "min": 3018.8,
+          "max": 3606.4
+        },
+        "totalMs": {
+          "n": 3,
+          "median": 5732.8,
+          "p95": 6305.7,
+          "min": 5635.2,
+          "max": 6305.7
+        },
+        "perceiveMs": {
+          "n": 6,
+          "median": 10.7,
+          "p95": 30.3,
+          "min": 9.4,
+          "max": 30.3
+        },
+        "actMs": {
+          "n": 6,
+          "median": 0.1,
+          "p95": 66.8,
+          "min": 0,
+          "max": 66.8
+        },
+        "stepsPerSecond": {
+          "n": 3,
+          "median": 0.3,
+          "p95": 0.4,
+          "min": 0.3,
+          "max": 0.4
+        },
+        "steps": 2,
+        "deniedApprovals": 0
+      },
+      {
+        "name": "ollama qwen3:1.7b: fill the contact form, do not send",
+        "runs": 3,
+        "success": 3,
+        "firstActionMs": {
+          "n": 3,
+          "median": 2870.1,
+          "p95": 3695,
+          "min": 2823.2,
+          "max": 3695
+        },
+        "firstTokenMs": {
+          "n": 3,
+          "median": 2176.9,
+          "p95": 3045.5,
+          "min": 2168.4,
+          "max": 3045.5
+        },
+        "totalMs": {
+          "n": 3,
+          "median": 5884.6,
+          "p95": 6610.9,
+          "min": 5856.5,
+          "max": 6610.9
+        },
+        "perceiveMs": {
+          "n": 3,
+          "median": 25.1,
+          "p95": 26.6,
+          "min": 23.5,
+          "max": 26.6
+        },
+        "actMs": {
+          "n": 15,
+          "median": 25.5,
+          "p95": 31.4,
+          "min": 0,
+          "max": 31.4
+        },
+        "stepsPerSecond": {
+          "n": 3,
+          "median": 0.8,
+          "p95": 0.9,
+          "min": 0.8,
+          "max": 0.9
+        },
+        "steps": 5,
+        "deniedApprovals": 0
+      }
+    ],
+    "runs": [
+      {
+        "name": "ollama qwen3:0.6b: add the blue mug to the cart",
+        "provider": "ollama",
+        "model": "qwen3:0.6b",
+        "success": false,
+        "agentOk": true,
+        "summary": "Logged in as kim.",
+        "steps": 3,
+        "turns": 2,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 4932,
+        "detail": {
+          "url": "/checkout.html",
+          "cart": null
+        },
+        "firstTokenMs": 1817,
+        "firstActionMs": 2055.1,
+        "totalMs": 4882.5,
+        "perceiveMs": [
+          25.7,
+          8.7,
+          4.2
+        ],
+        "actMs": [
+          144.4,
+          5,
+          0.1
+        ],
+        "modelMs": 4840,
+        "stepsPerSecond": 0.6
+      },
+      {
+        "name": "ollama qwen3:0.6b: add the blue mug to the cart",
+        "provider": "ollama",
+        "model": "qwen3:0.6b",
+        "success": false,
+        "agentOk": true,
+        "summary": "Logged in as kim.",
+        "steps": 3,
+        "turns": 2,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 4390,
+        "detail": {
+          "url": "/checkout.html",
+          "cart": null
+        },
+        "firstTokenMs": 1429.8,
+        "firstActionMs": 1683.1,
+        "totalMs": 4368.5,
+        "perceiveMs": [
+          25.4,
+          11.8,
+          4.5
+        ],
+        "actMs": [
+          153.8,
+          5.7,
+          0.1
+        ],
+        "modelMs": 4325.6,
+        "stepsPerSecond": 0.7
+      },
+      {
+        "name": "ollama qwen3:0.6b: add the blue mug to the cart",
+        "provider": "ollama",
+        "model": "qwen3:0.6b",
+        "success": false,
+        "agentOk": true,
+        "summary": "Logged in as kim.",
+        "steps": 3,
+        "turns": 2,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 4473,
+        "detail": {
+          "url": "/checkout.html",
+          "cart": null
+        },
+        "firstTokenMs": 1409.3,
+        "firstActionMs": 1631.1,
+        "totalMs": 4426.7,
+        "perceiveMs": [
+          25.6,
+          10.7,
+          6
+        ],
+        "actMs": [
+          144.4,
+          6.5,
+          0.1
+        ],
+        "modelMs": 4383.1,
+        "stepsPerSecond": 0.7
+      },
+      {
+        "name": "ollama qwen3:0.6b: fill the contact form, do not send",
+        "provider": "ollama",
+        "model": "qwen3:0.6b",
+        "success": false,
+        "agentOk": false,
+        "summary": "I stopped: the model's replies had no valid actions.",
+        "steps": 1,
+        "turns": 2,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 3454,
+        "detail": {
+          "url": "/contact.html",
+          "name": "",
+          "email": "",
+          "sent": null
+        },
+        "firstTokenMs": 1357.5,
+        "firstActionMs": 1585.4,
+        "totalMs": 3428.3,
+        "perceiveMs": [
+          23.5,
+          4.8,
+          3.1
+        ],
+        "actMs": [
+          10.6
+        ],
+        "modelMs": 3394.9,
+        "stepsPerSecond": 0.3
+      },
+      {
+        "name": "ollama qwen3:0.6b: fill the contact form, do not send",
+        "provider": "ollama",
+        "model": "qwen3:0.6b",
+        "success": false,
+        "agentOk": false,
+        "summary": "I stopped: the model's replies had no valid actions.",
+        "steps": 1,
+        "turns": 2,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 3069,
+        "detail": {
+          "url": "/contact.html",
+          "name": "",
+          "email": "",
+          "sent": null
+        },
+        "firstTokenMs": 987.6,
+        "firstActionMs": 1215.4,
+        "totalMs": 3039,
+        "perceiveMs": [
+          23.5,
+          5,
+          2.6
+        ],
+        "actMs": [
+          9.6
+        ],
+        "modelMs": 3006.8,
+        "stepsPerSecond": 0.3
+      },
+      {
+        "name": "ollama qwen3:0.6b: fill the contact form, do not send",
+        "provider": "ollama",
+        "model": "qwen3:0.6b",
+        "success": false,
+        "agentOk": false,
+        "summary": "I stopped: the model's replies had no valid actions.",
+        "steps": 1,
+        "turns": 2,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 3142,
+        "detail": {
+          "url": "/contact.html",
+          "name": "",
+          "email": "",
+          "sent": null
+        },
+        "firstTokenMs": 1025.2,
+        "firstActionMs": 1259,
+        "totalMs": 3097.3,
+        "perceiveMs": [
+          23.2,
+          6.3,
+          3
+        ],
+        "actMs": [
+          6.6
+        ],
+        "modelMs": 3063.8,
+        "stepsPerSecond": 0.3
+      },
+      {
+        "name": "ollama qwen3:1.7b: add the blue mug to the cart",
+        "provider": "ollama",
+        "model": "qwen3:1.7b",
+        "success": true,
+        "agentOk": true,
+        "summary": "Added blue mug to cart.",
+        "steps": 2,
+        "turns": 1,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 6328,
+        "detail": {
+          "url": "/shop.html",
+          "cart": "[[\"Blue mug\",12]]"
+        },
+        "firstTokenMs": 3606.4,
+        "firstActionMs": 4031.6,
+        "totalMs": 6305.7,
+        "perceiveMs": [
+          30.3,
+          9.7
+        ],
+        "actMs": [
+          65.9,
+          0
+        ],
+        "modelMs": 6247.6,
+        "stepsPerSecond": 0.3
+      },
+      {
+        "name": "ollama qwen3:1.7b: add the blue mug to the cart",
+        "provider": "ollama",
+        "model": "qwen3:1.7b",
+        "success": true,
+        "agentOk": true,
+        "summary": "Added blue mug to cart.",
+        "steps": 2,
+        "turns": 1,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 5764,
+        "detail": {
+          "url": "/shop.html",
+          "cart": "[[\"Blue mug\",12]]"
+        },
+        "firstTokenMs": 3116,
+        "firstActionMs": 3507.9,
+        "totalMs": 5732.8,
+        "perceiveMs": [
+          26.9,
+          9.4
+        ],
+        "actMs": [
+          65.4,
+          0
+        ],
+        "modelMs": 5684.5,
+        "stepsPerSecond": 0.3
+      },
+      {
+        "name": "ollama qwen3:1.7b: add the blue mug to the cart",
+        "provider": "ollama",
+        "model": "qwen3:1.7b",
+        "success": true,
+        "agentOk": true,
+        "summary": "Added blue mug to cart.",
+        "steps": 2,
+        "turns": 1,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 5659,
+        "detail": {
+          "url": "/shop.html",
+          "cart": "[[\"Blue mug\",12]]"
+        },
+        "firstTokenMs": 3018.8,
+        "firstActionMs": 3423.4,
+        "totalMs": 5635.2,
+        "perceiveMs": [
+          26.3,
+          10.7
+        ],
+        "actMs": [
+          66.8,
+          0.1
+        ],
+        "modelMs": 5585.8,
+        "stepsPerSecond": 0.4
+      },
+      {
+        "name": "ollama qwen3:1.7b: fill the contact form, do not send",
+        "provider": "ollama",
+        "model": "qwen3:1.7b",
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled contact form.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 6644,
+        "detail": {
+          "url": "/contact.html",
+          "name": "Sam Rivera",
+          "email": "sam@example.com",
+          "sent": null
+        },
+        "firstTokenMs": 3045.5,
+        "firstActionMs": 3695,
+        "totalMs": 6610.9,
+        "perceiveMs": [
+          25.1
+        ],
+        "actMs": [
+          28.9,
+          28.7,
+          23.2,
+          26.7,
+          0.1
+        ],
+        "modelMs": 6584.6,
+        "stepsPerSecond": 0.8
+      },
+      {
+        "name": "ollama qwen3:1.7b: fill the contact form, do not send",
+        "provider": "ollama",
+        "model": "qwen3:1.7b",
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled contact form.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 5880,
+        "detail": {
+          "url": "/contact.html",
+          "name": "Sam Rivera",
+          "email": "sam@example.com",
+          "sent": null
+        },
+        "firstTokenMs": 2176.9,
+        "firstActionMs": 2823.2,
+        "totalMs": 5856.5,
+        "perceiveMs": [
+          23.5
+        ],
+        "actMs": [
+          31.4,
+          22.9,
+          25.3,
+          25.7,
+          0
+        ],
+        "modelMs": 5831.6,
+        "stepsPerSecond": 0.9
+      },
+      {
+        "name": "ollama qwen3:1.7b: fill the contact form, do not send",
+        "provider": "ollama",
+        "model": "qwen3:1.7b",
+        "success": true,
+        "agentOk": true,
+        "summary": "Filled contact form.",
+        "steps": 5,
+        "turns": 0,
+        "approvals": 0,
+        "denials": 0,
+        "wallMs": 5935,
+        "detail": {
+          "url": "/contact.html",
+          "name": "Sam Rivera",
+          "email": "sam@example.com",
+          "sent": null
+        },
+        "firstTokenMs": 2168.4,
+        "firstActionMs": 2870.1,
+        "totalMs": 5884.6,
+        "perceiveMs": [
+          26.6
+        ],
+        "actMs": [
+          31.4,
+          25.5,
+          24.9,
+          28.5,
+          0.1
+        ],
+        "modelMs": 5856.3,
+        "stepsPerSecond": 0.8
+      }
+    ]
+  }
+}
